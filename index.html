@@ -1,0 +1,4010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="googlebot" content="noindex, nofollow" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Ledger Tracker" />
+  <title>Multi-Ledger Expense &amp; Settlement Tracker</title>
+  <link id="pwaManifestLink" rel="manifest" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    details > summary {
+      list-style: none;
+    }
+    details > summary::-webkit-details-marker {
+      display: none;
+    }
+    details[open] .accordion-chevron {
+      transform: rotate(180deg);
+    }
+    .accordion-chevron {
+      transition: transform 0.2s ease;
+    }
+
+    @media (max-width: 1023px) {
+      .mobile-tab-panel {
+        display: none;
+      }
+      .mobile-tab-panel.active-panel {
+        display: block;
+        animation: fadeIn 0.18s ease-out;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .mobile-tab-panel {
+        display: block !important;
+      }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .split-pill input:checked + .pill-box {
+      background-color: #ecfdf5;
+      border-color: #10b981;
+      color: #065f46;
+      box-shadow: 0 1px 2px rgba(16, 185, 129, 0.12);
+    }
+    .split-pill input:checked + .pill-box .check-icon {
+      opacity: 1;
+      transform: scale(1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+      <!-- Left: Back Button (in Workspace) + Brand/Active Ledger Title + Rename -->
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <button
+          id="backToLedgersBtn"
+          type="button"
+          onclick="showLedgerSelectionScreen()"
+          title="Back to All Ledgers"
+          class="hidden inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition active:scale-95 shrink-0"
+        >
+          <i class="fa-solid fa-arrow-left"></i>
+          <span class="hidden sm:inline">All Ledgers</span>
+        </button>
+
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i id="headerBrandIcon" class="fa-solid fa-layer-group text-base"></i>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 id="headerMainTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
+              My Ledgers
+            </h1>
+            <span
+              id="viewOnlyBadge"
+              class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 shrink-0"
+            >
+              <i class="fa-solid fa-eye text-[9px]"></i> View Only
+            </span>
+            <button
+              id="headerRenameLedgerBtn"
+              type="button"
+              onclick="openRenameLedgerModal()"
+              title="Rename this ledger"
+              class="hidden w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-emerald-600 flex items-center justify-center shrink-0 transition"
+            >
+              <i class="fa-solid fa-pen text-xs"></i>
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
+            <span id="syncStatusText" class="text-slate-500 font-medium truncate">Connecting to Google Sheets...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Global Controls (Hidden in View-Only Shared Mode) -->
+      <div id="headerRightControls" class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          id="installPwaBtn"
+          type="button"
+          onclick="triggerPwaInstall()"
+          title="Install app on device"
+          class="hidden inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-2xs transition active:scale-95"
+        >
+          <i class="fa-solid fa-download"></i>
+          <span class="hidden md:inline">Install App</span>
+        </button>
+
+        <button
+          id="refreshBtn"
+          onclick="syncNow()"
+          title="Pull latest from Google Sheets"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition active:scale-95"
+        >
+          <i id="refreshIcon" class="fa-solid fa-rotate"></i>
+          <span class="hidden sm:inline">Refresh</span>
+        </button>
+
+        <button
+          onclick="openSettingsModal()"
+          title="Google Sheets Database Settings"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition active:scale-95"
+        >
+          <i class="fa-solid fa-database text-slate-600"></i>
+          <span class="hidden sm:inline">Sheet Setup</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Outdated Deployment Warning Banner -->
+  <div id="versionWarningBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900">
+      <div class="flex items-start sm:items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 sm:mt-0"></i>
+        <span>
+          <strong>Action Required:</strong> Your Apps Script URL is serving an older version. Open <strong>Sheet Setup</strong>, copy the updated script, and click <strong>Deploy → Manage deployments → Edit → New version → Deploy</strong>.
+        </span>
+      </div>
+      <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold shrink-0 self-start sm:self-auto">
+        Open Sheet Setup
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 0: EXPIRED / INVALID SHARE LINK SCREEN                         -->
+  <!-- ===================================================================== -->
+  <main id="expiredLinkScreen" class="hidden flex-1 max-w-lg w-full mx-auto px-4 py-16 flex items-center justify-center">
+    <div class="bg-white rounded-2xl border border-rose-200 shadow-xs p-6 sm:p-8 text-center space-y-4 w-full">
+      <div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mx-auto text-2xl">
+        <i class="fa-solid fa-link-slash"></i>
+      </div>
+      <div class="space-y-1.5">
+        <h2 id="expiredLinkTitle" class="text-lg sm:text-xl font-extrabold text-slate-900">Share Link Expired or Invalid</h2>
+        <p id="expiredLinkMessage" class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+          Shared ledger links remain valid for 15 days and only one link can be active at a time. Ask the ledger owner to generate a fresh link.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 1: LEDGER SELECTION HOME SCREEN                                -->
+  <!-- ===================================================================== -->
+  <main id="ledgerSelectionScreen" class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
+    <!-- Hero Prompt & Single Primary Create CTA -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs">
+      <div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 mb-2">
+          <i class="fa-solid fa-shield-halved"></i>
+          PIN-Protected Ledgers Directory
+        </span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+          Choose a Ledger to Continue
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          Select a ledger and enter its PIN for instant access to open, archive, or delete it.
+        </p>
+      </div>
+
+      <!-- Single CTA for creating a new ledger -->
+      <button
+        type="button"
+        onclick="openNewLedgerModal()"
+        class="w-full sm:w-auto min-h-[48px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm shadow-emerald-600/20 flex items-center justify-center gap-2 shrink-0 transition active:scale-95"
+      >
+        <i class="fa-solid fa-folder-plus"></i>
+        <span>Create New Ledger</span>
+      </button>
+    </div>
+
+    <!-- Active Ledger Cards Grid -->
+    <div id="ledgerCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+    <!-- Archived Ledgers Section -->
+    <details id="archivedLedgersSection" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <summary class="px-5 py-4 cursor-pointer flex items-center justify-between select-none hover:bg-slate-50/80 transition">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+            <i class="fa-solid fa-box-archive text-sm"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">
+              Archived Ledgers (<span id="archivedCountBadge">0</span>)
+            </h3>
+            <p class="text-[11px] text-slate-500">PIN required to view, unarchive, or delete permanently</p>
+          </div>
+        </div>
+        <i class="fa-solid fa-chevron-down text-slate-400 text-xs accordion-chevron"></i>
+      </summary>
+
+      <div id="archivedLedgersList" class="p-4 sm:p-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 bg-slate-50/50"></div>
+    </details>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 2: ACTIVE LEDGER WORKSPACE                                     -->
+  <!-- ===================================================================== -->
+  <main id="ledgerWorkspaceScreen" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-24 lg:pb-12">
+    <!-- View-Only Shared Link Banner -->
+    <div id="viewOnlyBanner" class="hidden mb-5 p-3.5 rounded-2xl bg-sky-50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-sky-900">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-eye text-sky-600"></i>
+        <span>
+          <strong>View-Only Shared Access:</strong> Showing <strong><span id="viewOnlyLedgerName">this ledger</span></strong> only.
+        </span>
+      </div>
+      <span id="viewOnlyExpiryText" class="text-[11px] font-bold text-sky-700 bg-white/80 px-2.5 py-1 rounded-lg border border-sky-200 shrink-0 tabular-nums">
+        Valid for 15 days
+      </span>
+    </div>
+
+    <!-- Archived Banner inside Workspace if viewing an archived ledger -->
+    <div id="workspaceArchivedNotice" class="hidden mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-900">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-box-archive text-amber-600"></i>
+        <span>This ledger is currently <strong>Archived</strong>. Unarchive it to restore it to your main directory.</span>
+      </div>
+      <button
+        type="button"
+        onclick="requestLedgerPinAction(state.activeLedgerId, 'unarchive')"
+        class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 self-start sm:self-auto transition"
+      >
+        Unarchive Ledger
+      </button>
+    </div>
+
+    <div id="workspaceGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (Desktop: 5 cols | Mobile Tab 1 & Tab 4) -->
+      <div id="workspaceLeftColumn" class="lg:col-span-5 space-y-6">
+
+        <!-- TAB 1: RECORD EXPENSE -->
+        <section id="panel-expense" class="mobile-tab-panel active-panel space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+            <div class="px-5 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h2 class="text-base font-bold flex items-center gap-2 truncate">
+                  <i class="fa-solid fa-receipt"></i>
+                  <span>Record Expense</span>
+                </h2>
+                <p class="text-xs text-emerald-100 mt-0.5 truncate">
+                  Logging to <strong id="formActiveLedgerBadge" class="underline decoration-emerald-200">Lunch Ledger</strong>
+                </p>
+              </div>
+              <span id="todayBadge" class="text-[11px] font-semibold bg-white/15 px-2.5 py-1 rounded-full tabular-nums shrink-0"></span>
+            </div>
+
+            <form id="expenseForm" onsubmit="handleAddExpense(event)" class="p-5 space-y-4">
+              <!-- Quick Presets -->
+              <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                  Quick Presets
+                </label>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="applyPreset('Food')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-300 transition active:scale-95">
+                    🍽️ Food
+                  </button>
+                  <button type="button" onclick="applyPreset('Travel')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-300 transition active:scale-95">
+                    ✈️ Travel
+                  </button>
+                  <button type="button" onclick="applyPreset('Fuel')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-300 transition active:scale-95">
+                    ⛽ Fuel
+                  </button>
+                  <button type="button" onclick="applyPreset('Electricity')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-300 transition active:scale-95">
+                    ⚡ Electricity
+                  </button>
+                  <button type="button" onclick="applyPreset('Bill')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-300 transition active:scale-95">
+                    🧾 Bill
+                  </button>
+                </div>
+              </div>
+
+              <!-- Description -->
+              <div>
+                <label for="descInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Item / Description
+                </label>
+                <input
+                  id="descInput"
+                  type="text"
+                  required
+                  placeholder="e.g., Food, Travel, Fuel, Electricity, Bill..."
+                  class="w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition"
+                />
+              </div>
+
+              <!-- Amount + Quick Chips -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="amountInput" class="block text-xs font-semibold text-slate-700">
+                    Total Amount Paid (₹)
+                  </label>
+                  <button type="button" onclick="clearAmount()" class="text-[11px] font-medium text-slate-400 hover:text-slate-600">
+                    Clear
+                  </button>
+                </div>
+                <div class="relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-base">₹</span>
+                  <input
+                    id="amountInput"
+                    type="number"
+                    inputmode="decimal"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    oninput="updateLiveSplitPreview()"
+                    placeholder="0.00"
+                    class="w-full min-h-[48px] pl-8 pr-4 rounded-xl border border-slate-300 text-base font-bold text-slate-900 tabular-nums placeholder:text-slate-300 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition"
+                  />
+                </div>
+                <!-- Quick Increment Chips -->
+                <div class="grid grid-cols-4 gap-2 mt-2">
+                  <button type="button" onclick="addQuickAmount(50)" class="py-1.5 rounded-lg text-xs font-semibold bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 tabular-nums transition active:scale-95">+₹50</button>
+                  <button type="button" onclick="addQuickAmount(100)" class="py-1.5 rounded-lg text-xs font-semibold bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 tabular-nums transition active:scale-95">+₹100</button>
+                  <button type="button" onclick="addQuickAmount(200)" class="py-1.5 rounded-lg text-xs font-semibold bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 tabular-nums transition active:scale-95">+₹200</button>
+                  <button type="button" onclick="addQuickAmount(500)" class="py-1.5 rounded-lg text-xs font-semibold bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 tabular-nums transition active:scale-95">+₹500</button>
+                </div>
+              </div>
+
+              <!-- Paid By & Date Row -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="paidBySelect" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Paid By
+                  </label>
+                  <select
+                    id="paidBySelect"
+                    required
+                    class="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-base sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition"
+                  ></select>
+                </div>
+
+                <div>
+                  <label for="dateInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Created Date
+                  </label>
+                  <input
+                    id="dateInput"
+                    type="date"
+                    required
+                    class="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-base sm:text-sm font-medium text-slate-800 tabular-nums focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition"
+                  />
+                </div>
+              </div>
+
+              <!-- Split With -->
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <label class="text-xs font-semibold text-slate-700">
+                    Split Equally With (<span id="selectedSplitCount">0</span>)
+                  </label>
+                  <button type="button" onclick="toggleAllSplitMembers()" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
+                    Select / Clear All
+                  </button>
+                </div>
+                <div id="splitCheckboxesContainer" class="flex flex-wrap gap-2"></div>
+              </div>
+
+              <!-- Live Split Calculation Banner -->
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Per Person Share</span>
+                <span id="livePerPersonShare" class="text-sm font-bold text-emerald-700 tabular-nums">₹0.00 / person</span>
+              </div>
+
+              <!-- Submit Button -->
+              <button
+                type="submit"
+                id="submitExpenseBtn"
+                class="w-full min-h-[50px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm shadow-emerald-600/20 flex items-center justify-center gap-2 transition active:scale-[0.99]"
+              >
+                <i class="fa-solid fa-check-circle"></i>
+                <span>Save Expense to Transactions</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Mobile Quick Pending Debt Mini-Banner -->
+          <div id="mobileDebtBanner" class="lg:hidden bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span id="mobileBannerLedgerName">Lunch Ledger</span> Status
+              </p>
+              <p id="mobileDebtBannerText" class="text-sm font-bold text-slate-800 truncate mt-0.5">All settled up!</p>
+            </div>
+            <button
+              type="button"
+              onclick="switchMobileTab('balances')"
+              class="shrink-0 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100 border border-emerald-200 transition"
+            >
+              Balances →
+            </button>
+          </div>
+        </section>
+
+        <!-- TAB 4: TEAM MEMBERS, SHARE LINK (15-DAY SINGLE ACTIVE), LEDGER MANAGEMENT & SYNC -->
+        <section id="panel-group" class="mobile-tab-panel space-y-5">
+
+          <!-- Team Members Card (Scoped strictly by LedgerID) -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2 truncate">
+                  <i class="fa-solid fa-users text-emerald-600 shrink-0"></i>
+                  <span class="truncate"><span id="groupCardLedgerTitle">Lunch Ledger</span> Team</span>
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">Isolated team stored in <span class="font-semibold text-slate-700">TeamMembers</span></p>
+              </div>
+              <span id="memberCountBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums shrink-0">0</span>
+            </div>
+
+            <!-- Member Pills List -->
+            <div id="participantsList" class="flex flex-wrap gap-2"></div>
+
+            <!-- Add Member Form (Below people list) -->
+            <form onsubmit="handleAddParticipant(event)" class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2.5">
+              <input
+                id="newMemberInput"
+                type="text"
+                required
+                placeholder="Enter team member's name..."
+                class="w-full sm:flex-1 min-h-[44px] px-3.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+              />
+              <button
+                type="submit"
+                class="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 shrink-0"
+              >
+                <i class="fa-solid fa-user-plus"></i>
+                <span>Add Member</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- View-Only Share Link Card (15-Day Validity, Single Active Link per Ledger) -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-share-nodes text-emerald-600"></i>
+                  <span>View-Only Share Link</span>
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Valid for <strong>15 days</strong> • Only <strong>1 active link</strong> at a time • Opens this ledger only
+                </p>
+              </div>
+              <span id="shareLinkStatusBadge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                No Active Link
+              </span>
+            </div>
+
+            <div id="activeShareLinkBox" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex items-center gap-2">
+                <input
+                  id="shareLinkUrlInput"
+                  type="text"
+                  readonly
+                  class="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-800 select-all"
+                />
+                <button
+                  type="button"
+                  onclick="copyShareLink()"
+                  class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 transition"
+                >
+                  <i class="fa-regular fa-copy"></i>
+                </button>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span id="shareLinkExpiryLabel" class="tabular-nums">Expires in 15 days</span>
+                <button
+                  type="button"
+                  onclick="revokeActiveShareLink()"
+                  class="font-bold text-rose-600 hover:text-rose-700"
+                >
+                  Revoke Link
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="generateShareLinkBtn"
+              onclick="generateLedgerShareLink()"
+              class="w-full min-h-[42px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95"
+            >
+              <i class="fa-solid fa-link"></i>
+              <span>Generate New 15-Day View-Only Link</span>
+            </button>
+          </div>
+
+          <!-- Ledger Settings (PIN-Protected Archive/Unarchive & Delete) -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-shield-halved text-emerald-600"></i>
+                  <span>Ledger Security &amp; Management</span>
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5 truncate">
+                  ID: <code id="activeLedgerIdDisplay" class="font-mono text-[11px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">ledger_default</code>
+                  <span id="activeLedgerPinBadge" class="ml-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                    <i class="fa-solid fa-lock text-[10px]"></i> PIN Protected
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onclick="openRenameLedgerModal()"
+                class="min-h-[42px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+              >
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>Rename</span>
+              </button>
+
+              <button
+                id="workspaceArchiveToggleBtn"
+                type="button"
+                onclick="toggleArchiveCurrentLedger()"
+                class="min-h-[42px] px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+              >
+                <i class="fa-solid fa-box-archive"></i>
+                <span>Archive</span>
+              </button>
+
+              <button
+                type="button"
+                onclick="showLedgerSelectionScreen()"
+                class="min-h-[42px] px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+              >
+                <i class="fa-solid fa-layer-group"></i>
+                <span>All Ledgers</span>
+              </button>
+
+              <button
+                id="workspaceDeleteLedgerBtn"
+                type="button"
+                onclick="requestLedgerPinAction(state.activeLedgerId, 'delete')"
+                class="min-h-[42px] px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+              >
+                <i class="fa-solid fa-trash-can"></i>
+                <span>Delete Ledger</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Database & Export Card -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
+              Google Sheets Sync &amp; Export
+            </h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Live Google Sheet Tabs: <strong class="text-slate-700">Ledgers</strong>, <strong class="text-slate-700">TeamMembers</strong>, <strong class="text-slate-700">Transactions</strong>, and <strong class="text-slate-700">SharedLinks</strong>.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onclick="syncNow()"
+                class="min-h-[42px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition"
+              >
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <span>Pull from Google Sheets</span>
+              </button>
+              <button
+                type="button"
+                onclick="exportCSV()"
+                class="min-h-[42px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200 flex items-center justify-center gap-2 transition"
+              >
+                <i class="fa-solid fa-file-csv"></i>
+                <span>Export Active CSV</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (Desktop: 7 cols | Mobile Tab 2: Balances & Tab 3: Transactions) -->
+      <div id="workspaceRightColumn" class="lg:col-span-7 space-y-6">
+
+        <!-- TAB 2: BALANCES & SETTLEMENTS -->
+        <section id="panel-balances" class="mobile-tab-panel space-y-6">
+
+          <!-- Collapsible Ledger Summary & Analytics Accordion -->
+          <details id="statsAccordion" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden group">
+            <summary class="px-5 py-4 cursor-pointer flex items-center justify-between select-none hover:bg-slate-50/80 transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-chart-pie text-sm"></i>
+                </div>
+                <div class="min-w-0">
+                  <h2 class="text-sm font-bold text-slate-900 truncate"><span id="statsLedgerLabel">Lunch Ledger</span> Summary</h2>
+                  <p class="text-[11px] text-slate-500">Total spend, entry count &amp; average share</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span id="headerQuickSpend" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full tabular-nums">₹0</span>
+                <i class="fa-solid fa-chevron-down text-slate-400 text-xs accordion-chevron"></i>
+              </div>
+            </summary>
+
+            <div class="px-5 pb-5 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Total Spend</p>
+                <p id="statTotalSpend" class="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">₹0.00</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Expenses only</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Logged Entries</p>
+                <p id="statExpenseCount" class="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">0</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">In this ledger</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Per Entry</p>
+                <p id="statAvgMeal" class="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">₹0.00</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Across team</p>
+              </div>
+            </div>
+          </details>
+
+          <!-- WHO OWES WHOM (All-Time Simplified Settlement) -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-hand-holding-dollar text-emerald-600"></i>
+                  Who Owes Whom (Overall)
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">Simplified net transfers for active ledger</p>
+              </div>
+            </div>
+
+            <div id="overallDebtsContainer" class="space-y-2.5"></div>
+          </div>
+
+          <!-- MONTH-BY-MONTH SETTLEMENT & BREAKDOWN -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-calendar-days text-emerald-600"></i>
+                  Month-by-Month Settlement
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">Track &amp; settle monthly balances</p>
+              </div>
+
+              <select
+                id="monthFilterSelect"
+                onchange="renderMonthBreakdown()"
+                class="min-h-[40px] px-3 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-500"
+              ></select>
+            </div>
+
+            <!-- Selected Month Summary Pill Strip -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                <span class="text-[11px] font-semibold text-slate-500 block">Month Spend</span>
+                <span id="monthTotalSpend" class="text-base font-extrabold text-slate-900 tabular-nums">₹0.00</span>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                <span class="text-[11px] font-semibold text-slate-500 block">Month Entries</span>
+                <span id="monthMealCount" class="text-base font-extrabold text-slate-900 tabular-nums">0</span>
+              </div>
+            </div>
+
+            <!-- Month Pending Transfers -->
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Pending for Selected Month</h3>
+              <div id="monthDebtsContainer" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Month Individual Table -->
+            <div class="overflow-x-auto pt-1">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <th class="py-2 pr-3">Member</th>
+                    <th class="py-2 px-3 text-right">Paid</th>
+                    <th class="py-2 px-3 text-right">Share</th>
+                    <th class="py-2 pl-3 text-right">Net</th>
+                  </tr>
+                </thead>
+                <tbody id="monthMemberTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- CUMULATIVE INDIVIDUAL NET BALANCES -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-3">
+              <i class="fa-solid fa-scale-balanced text-emerald-600"></i>
+              Cumulative Net Balances
+            </h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <th class="py-2.5 pr-3">Member</th>
+                    <th class="py-2.5 px-3 text-right">Total Paid</th>
+                    <th class="py-2.5 px-3 text-right">Fair Share</th>
+                    <th class="py-2.5 pl-3 text-right">Net Balance</th>
+                  </tr>
+                </thead>
+                <tbody id="cumulativeBalanceBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- TAB 3 (Mobile) & SECTION (Desktop): TRANSACTIONS LIST WITH EDIT & DELETE -->
+        <section id="panel-transactions" class="mobile-tab-panel space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-list-ul text-emerald-600"></i>
+                  <span>Transactions</span>
+                </h2>
+                <p id="transactionsSubtitle" class="text-xs text-slate-500 mt-0.5">Edit or delete any expense &amp; settlement entry</p>
+              </div>
+              <span id="transactionsCountBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 tabular-nums">0</span>
+            </div>
+
+            <div id="transactionsListContainer" class="space-y-2.5"></div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Mobile Fixed Bottom Navigation Bar (4 Tabs: + Expense | Balances | Transactions | Group) -->
+  <nav id="mobileBottomNav" class="hidden lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-1.5 shadow-lg">
+    <div id="mobileBottomNavGrid" class="grid grid-cols-4 gap-1">
+      <button
+        type="button"
+        data-tab="expense"
+        onclick="switchMobileTab('expense')"
+        class="m-tab-btn py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50/80 transition"
+      >
+        <i class="fa-solid fa-plus-circle text-sm"></i>
+        <span>+ Expense</span>
+      </button>
+      <button
+        type="button"
+        data-tab="balances"
+        onclick="switchMobileTab('balances')"
+        class="m-tab-btn py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition"
+      >
+        <i class="fa-solid fa-scale-balanced text-sm"></i>
+        <span>Balances</span>
+      </button>
+      <button
+        type="button"
+        data-tab="transactions"
+        onclick="switchMobileTab('transactions')"
+        class="m-tab-btn py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition"
+      >
+        <i class="fa-solid fa-list-ul text-sm"></i>
+        <span>Transactions</span>
+      </button>
+      <button
+        type="button"
+        data-tab="group"
+        onclick="switchMobileTab('group')"
+        class="m-tab-btn py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition"
+      >
+        <i class="fa-solid fa-users-gear text-sm"></i>
+        <span>Group</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS                                                                -->
+  <!-- ===================================================================== -->
+
+  <!-- Create New Ledger Modal (With Required Security PIN) -->
+  <div id="newLedgerModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+            <i class="fa-solid fa-folder-plus"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Create New Ledger</h3>
+            <p class="text-xs text-slate-500">Protected by a PIN saved in Google Sheets</p>
+          </div>
+        </div>
+        <button onclick="closeNewLedgerModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleModalCreateLedger(event)" class="p-5 space-y-4">
+        <div>
+          <label for="modalLedgerNameInput" class="block text-xs font-bold text-slate-800 mb-1.5">
+            Ledger Name
+          </label>
+          <input
+            id="modalLedgerNameInput"
+            type="text"
+            required
+            placeholder="e.g., Goa Trip, Home Utilities, Flatmates..."
+            class="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+          />
+        </div>
+
+        <div>
+          <label for="modalLedgerPinInput" class="block text-xs font-bold text-slate-800 mb-1.5">
+            Security PIN (4–6 Digits)
+          </label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <i class="fa-solid fa-key text-xs"></i>
+            </span>
+            <input
+              id="modalLedgerPinInput"
+              type="password"
+              inputmode="numeric"
+              pattern="[0-9]{4,6}"
+              maxlength="6"
+              required
+              placeholder="Enter 4 to 6 digit PIN"
+              class="w-full min-h-[46px] pl-9 pr-3.5 rounded-xl border border-slate-300 text-base sm:text-sm font-bold tracking-widest text-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">
+            Required every time someone opens, archives, or deletes this ledger.
+          </p>
+        </div>
+
+        <div>
+          <label for="modalInitialMembersInput" class="block text-xs font-bold text-slate-800 mb-1.5">
+            Initial Team Members (comma-separated, optional)
+          </label>
+          <input
+            id="modalInitialMembersInput"
+            type="text"
+            placeholder="e.g., Piyush, Rahul, Amit"
+            class="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+          />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeNewLedgerModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+            Create &amp; Open
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Fast Cached PIN Verification Modal -->
+  <div id="pinVerifyModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div id="pinModalIconBox" class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+            <i class="fa-solid fa-lock"></i>
+          </div>
+          <div>
+            <h3 id="pinModalTitle" class="text-base font-bold text-slate-900">Enter Ledger PIN</h3>
+            <p id="pinModalSubtitle" class="text-xs text-slate-500">Instant PIN verification</p>
+          </div>
+        </div>
+        <button onclick="closePinVerifyModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handlePinVerifySubmit(event)" class="p-5 space-y-4">
+        <p id="pinModalPromptText" class="text-xs text-slate-600 leading-relaxed">
+          Enter the PIN for <strong class="text-slate-900">this ledger</strong> to continue.
+        </p>
+
+        <div>
+          <input
+            id="pinVerifyInput"
+            type="password"
+            inputmode="numeric"
+            maxlength="8"
+            required
+            placeholder="••••"
+            class="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 text-center text-lg font-extrabold tracking-[0.35em] text-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+          />
+          <p id="pinVerifyErrorMsg" class="hidden text-xs font-bold text-rose-600 mt-1.5 text-center">
+            Incorrect PIN. Please try again.
+          </p>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closePinVerifyModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            Cancel
+          </button>
+          <button
+            id="pinVerifySubmitBtn"
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition"
+          >
+            <i class="fa-solid fa-shield-check"></i>
+            <span>Verify &amp; Continue</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Transaction Modal -->
+  <div id="editTransactionModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+            <i class="fa-solid fa-pen-to-square"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Edit Transaction</h3>
+            <p class="text-xs text-slate-500">Updates Google Sheets immediately</p>
+          </div>
+        </div>
+        <button onclick="closeEditTransactionModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleEditTransactionSubmit(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editTxIdInput" />
+
+        <div>
+          <label for="editTxDescInput" class="block text-xs font-bold text-slate-800 mb-1.5">
+            Description
+          </label>
+          <input
+            id="editTxDescInput"
+            type="text"
+            required
+            class="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="editTxAmountInput" class="block text-xs font-bold text-slate-800 mb-1.5">
+              Amount (₹)
+            </label>
+            <input
+              id="editTxAmountInput"
+              type="number"
+              inputmode="decimal"
+              step="0.01"
+              min="0.01"
+              required
+              class="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 tabular-nums focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label for="editTxDateInput" class="block text-xs font-bold text-slate-800 mb-1.5">
+              Date
+            </label>
+            <input
+              id="editTxDateInput"
+              type="date"
+              required
+              class="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-sm text-slate-900 tabular-nums focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="editTxPaidBySelect" class="block text-xs font-bold text-slate-800 mb-1.5">
+            Paid By
+          </label>
+          <select
+            id="editTxPaidBySelect"
+            required
+            class="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-500"
+          ></select>
+        </div>
+
+        <div>
+          <label id="editTxSplitLabel" class="block text-xs font-bold text-slate-800 mb-1.5">
+            Split Equally With
+          </label>
+          <div id="editTxSplitContainer" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeEditTransactionModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Rename Active Ledger Modal -->
+  <div id="renameLedgerModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+            <i class="fa-solid fa-pen-to-square"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Rename Ledger</h3>
+            <p class="text-xs text-slate-500">All transactions remain linked via LedgerID</p>
+          </div>
+        </div>
+        <button onclick="closeRenameLedgerModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleRenameLedgerSubmit(event)" class="p-5 space-y-4">
+        <div>
+          <label for="renameLedgerInput" class="block text-xs font-bold text-slate-800 mb-1.5">
+            New Ledger Name
+          </label>
+          <input
+            id="renameLedgerInput"
+            type="text"
+            required
+            placeholder="Enter updated ledger name..."
+            class="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+          />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeRenameLedgerModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+            Save Name
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Permanent Delete Confirmation Modal -->
+  <div id="deleteLedgerModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-rose-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Delete Ledger Permanently?</h3>
+            <p class="text-xs text-rose-700">This action cannot be undone</p>
+          </div>
+        </div>
+        <button onclick="closeDeleteLedgerModal()" class="w-8 h-8 rounded-lg hover:bg-rose-100 text-slate-500 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-600">
+        <p>
+          You are about to permanently delete <strong id="deleteLedgerTargetName" class="text-slate-900">this ledger</strong> along with all its team members, transactions, and share links from Google Sheets.
+        </p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeDeleteLedgerModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            Cancel
+          </button>
+          <button
+            type="button"
+            onclick="confirmDeleteLedger()"
+            class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition"
+          >
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Delete Permanently</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheets Setup Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+            <i class="fa-solid fa-table"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Google Sheets Database Setup</h3>
+            <p class="text-xs text-slate-500">Tabs: Ledgers | TeamMembers | Transactions | SharedLinks</p>
+          </div>
+        </div>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 text-xs sm:text-sm text-slate-600">
+        <div>
+          <label for="gasUrlInput" class="block text-xs font-bold text-slate-800 mb-1.5">
+            Google Apps Script Web App URL (Auto-Connected)
+          </label>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="gasUrlInput"
+              type="url"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              class="flex-1 min-h-[44px] px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-emerald-500"
+            />
+            <button
+              type="button"
+              onclick="saveGasUrl()"
+              class="min-h-[44px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 transition"
+            >
+              Save &amp; Connect
+            </button>
+          </div>
+          <div class="flex items-center justify-between mt-1.5">
+            <p class="text-[11px] text-slate-400">
+              All ledgers, PINs, teams, transactions &amp; share links sync live with Google Sheets.
+            </p>
+            <button type="button" onclick="resetToDefaultUrl()" class="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700">
+              Reset to Default URL
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Google Sheet Tab Schema &amp; Deployment</h4>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs text-slate-600">
+            <li><code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-800">Ledgers</code>: <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-800">LedgerID | LedgerName | CreatedDate | Status | Pin</code></li>
+            <li><code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-800">TeamMembers</code>: <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-800">LedgerID | MemberName | AddedDate</code></li>
+            <li><code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-800">Transactions</code>: <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-800">ID | CreatedDate | Description | Amount | PaidBy | SplitBetween | Type | LedgerID</code></li>
+            <li><code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-800">SharedLinks</code>: <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-800">LedgerID | Token | CreatedAt | ExpiresAt | Active</code></li>
+            <li>Paste the script below in <strong>Extensions → Apps Script</strong> and click <strong>Deploy → Manage deployments → Edit → New version → Deploy</strong>.</li>
+          </ol>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-slate-800">Apps Script Code (Code.gs)</span>
+            <button
+              type="button"
+              id="copyScriptBtn"
+              onclick="copyAppsScript()"
+              class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1.5 transition"
+            >
+              <i class="fa-regular fa-copy"></i>
+              <span>Copy Script</span>
+            </button>
+          </div>
+          <pre id="appsScriptBlock" class="p-3.5 rounded-xl bg-slate-900 text-emerald-300 text-[11px] font-mono overflow-x-auto leading-relaxed max-h-56"></pre>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. PROGRESSIVE WEB APP (MANIFEST, ICON & SERVICE WORKER) SETUP
+    // =========================================================================
+    const PWA_CACHE_NAME = 'ledger-tracker-pwa-v1';
+    let deferredPwaPrompt = null;
+
+    function buildPwaIconDataUri() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="112" fill="#059669"/>
+        <rect x="96" y="112" width="320" height="84" rx="20" fill="#ffffff" fill-opacity="0.96"/>
+        <rect x="96" y="220" width="236" height="84" rx="20" fill="#a7f3d0"/>
+        <rect x="96" y="328" width="284" height="72" rx="20" fill="#ffffff" fill-opacity="0.72"/>
+        <circle cx="384" cy="262" r="44" fill="#064e3b"/>
+        <path d="M366 262l12 12 22-24" fill="none" stroke="#34d399" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function initPwaSupport() {
+      const iconUri = buildPwaIconDataUri();
+      const appleTouchIcon = document.getElementById('appleTouchIconLink');
+      if (appleTouchIcon) appleTouchIcon.href = iconUri;
+
+      const manifestObj = {
+        name: 'Multi-Ledger Expense & Settlement Tracker',
+        short_name: 'Ledger Tracker',
+        description: 'PIN-protected multi-ledger expense and settlement tracker synced with Google Sheets.',
+        start_url: window.location.pathname || './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait-primary',
+        background_color: '#f8fafc',
+        theme_color: '#059669',
+        icons: [
+          {
+            src: iconUri,
+            sizes: '192x192 512x512 any',
+            type: 'image/svg+xml',
+            purpose: 'any maskable'
+          }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+      const manifestUrl = URL.createObjectURL(manifestBlob);
+      const manifestLink = document.getElementById('pwaManifestLink');
+      if (manifestLink) manifestLink.href = manifestUrl;
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPwaPrompt = e;
+        const installBtn = document.getElementById('installPwaBtn');
+        if (installBtn && !state.isViewOnlyShare) {
+          installBtn.classList.remove('hidden');
+        }
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredPwaPrompt = null;
+        const installBtn = document.getElementById('installPwaBtn');
+        if (installBtn) installBtn.classList.add('hidden');
+        showToast('Ledger Tracker installed!', 'success');
+      });
+
+      window.addEventListener('offline', () => {
+        updateSyncUI('warning', 'Offline • Viewing Cached App');
+      });
+
+      window.addEventListener('online', () => {
+        if (!state.isViewOnlyShare && state.gasUrl) {
+          fetchFromGoogleSheets(true);
+        }
+      });
+
+      const isSecureContextForSw =
+        window.location.protocol === 'https:' ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+
+      if ('serviceWorker' in navigator && isSecureContextForSw) {
+        const swCode = `
+          const CACHE_NAME = '${PWA_CACHE_NAME}';
+
+          self.addEventListener('install', (event) => {
+            self.skipWaiting();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => {
+                return cache.addAll([self.registration.scope]).catch(() => {});
+              })
+            );
+          });
+
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              caches.keys().then((keys) =>
+                Promise.all(
+                  keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+                )
+              ).then(() => self.clients.claim())
+            );
+          });
+
+          self.addEventListener('fetch', (event) => {
+            const req = event.request;
+            if (req.method !== 'GET') return;
+
+            const url = new URL(req.url);
+            if (url.hostname.includes('script.google.com') || url.hostname.includes('googleusercontent.com')) {
+              return;
+            }
+
+            if (req.mode === 'navigate') {
+              event.respondWith(
+                fetch(req)
+                  .then((res) => {
+                    const copy = res.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+                    return res;
+                  })
+                  .catch(() => caches.match(req).then((cached) => cached || caches.match(self.registration.scope)))
+              );
+              return;
+            }
+
+            event.respondWith(
+              caches.match(req).then((cached) => {
+                if (cached) return cached;
+                return fetch(req)
+                  .then((res) => {
+                    if (res && res.status === 200 && res.type === 'basic') {
+                      const copy = res.clone();
+                      caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+                    }
+                    return res;
+                  })
+                  .catch(() => cached);
+              })
+            );
+          });
+        `;
+
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch((err) => {
+          console.warn('Service worker registration skipped:', err);
+        });
+      }
+    }
+
+    async function triggerPwaInstall() {
+      if (!deferredPwaPrompt) {
+        showToast('Use your browser menu -> "Add to Home Screen" or "Install App"', 'info');
+        return;
+      }
+      deferredPwaPrompt.prompt();
+      const outcome = await deferredPwaPrompt.userChoice;
+      deferredPwaPrompt = null;
+      if (outcome && outcome.outcome === 'accepted') {
+        document.getElementById('installPwaBtn').classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 1. GOOGLE APPS SCRIPT TEMPLATE & UPDATED DEFAULT WEB APP URL
+    // =========================================================================
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbx3a2bTmVP5h1eBV0zdPuxRFq7Z6gTecM8cwi_V3RqHDbcfeTlilY3XgVf6yjrKSY_aOQ/exec';
+    const OLD_GAS_URLS = [
+      'https://script.google.com/macros/s/AKfycbzbZTlYi3j9VRRv0D7OzpAgS1hWtl6jcF8PTNYNJtZfBT8uV20Xk4K0zy4jdLJ91XfOUQ/exec',
+      'https://script.google.com/macros/s/AKfycbzW4U3FJf-z73mPoHg59Sm_C85dPFfpq5_GHHyokATPoB5hAQiwf75Z_NXS7iJg4uweog/exec'
+    ];
+    const DEFAULT_LEDGER_ID = 'ledger_default';
+    const DEFAULT_LEDGER_NAME = 'Lunch Ledger';
+    const REQUIRED_SCRIPT_VERSION = 'v7_share_links_15d';
+    const SHARE_VALIDITY_DAYS = 15;
+
+    const APPS_SCRIPT_CODE = `// Optional: Only fill this if your script is standalone (not opened via Extensions -> Apps Script)
+var SPREADSHEET_ID = '';
+
+function getSpreadsheet() {
+  return SPREADSHEET_ID
+    ? SpreadsheetApp.openById(SPREADSHEET_ID)
+    : SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function ensureSheets(ss) {
+  ss = ss || getSpreadsheet();
+  if (!ss) {
+    throw new Error('No active spreadsheet found. Open via Extensions -> Apps Script or set SPREADSHEET_ID.');
+  }
+
+  var tz = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone();
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+
+  var ledgerSheet = ss.getSheetByName('Ledgers');
+  if (!ledgerSheet) {
+    ledgerSheet = ss.insertSheet('Ledgers');
+  }
+  if (ledgerSheet.getLastRow() === 0) {
+    ledgerSheet.appendRow(['LedgerID', 'LedgerName', 'CreatedDate', 'Status', 'Pin']);
+    ledgerSheet.appendRow(['ledger_default', 'Lunch Ledger', today, 'active', '']);
+  } else {
+    var headerE = String(ledgerSheet.getRange(1, 5).getValue() || '').trim();
+    if (!headerE) {
+      ledgerSheet.getRange(1, 5).setValue('Pin');
+    }
+  }
+
+  var teamSheet = ss.getSheetByName('TeamMembers');
+  if (!teamSheet) {
+    teamSheet = ss.insertSheet('TeamMembers');
+  }
+  if (teamSheet.getLastRow() === 0) {
+    teamSheet.appendRow(['LedgerID', 'MemberName', 'AddedDate']);
+    teamSheet.appendRow(['ledger_default', 'Piyush', today]);
+    teamSheet.appendRow(['ledger_default', 'Sanjay', today]);
+  }
+
+  var txSheet = ss.getSheetByName('Transactions');
+  if (!txSheet) {
+    txSheet = ss.insertSheet('Transactions');
+  }
+  if (txSheet.getLastRow() === 0) {
+    txSheet.appendRow(['ID', 'CreatedDate', 'Description', 'Amount', 'PaidBy', 'SplitBetween', 'Type', 'LedgerID']);
+  }
+
+  var linkSheet = ss.getSheetByName('SharedLinks');
+  if (!linkSheet) {
+    linkSheet = ss.insertSheet('SharedLinks');
+  }
+  if (linkSheet.getLastRow() === 0) {
+    linkSheet.appendRow(['LedgerID', 'Token', 'CreatedAt', 'ExpiresAt', 'Active']);
+  }
+
+  var defaultSheet1 = ss.getSheetByName('Sheet1');
+  if (defaultSheet1 && defaultSheet1.getLastRow() === 0 && ss.getSheets().length > 3) {
+    ss.deleteSheet(defaultSheet1);
+  }
+
+  return {
+    ss: ss,
+    tz: tz,
+    ledgerSheet: ledgerSheet,
+    teamSheet: teamSheet,
+    txSheet: txSheet,
+    linkSheet: linkSheet,
+    today: today
+  };
+}
+
+function getLedgerPinById(ledgerSheet, targetId) {
+  var rows = ledgerSheet.getDataRange().getValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (i === 0 && String(rows[i][0]).trim().toLowerCase() === 'ledgerid') continue;
+    if (String(rows[i][0] || '').trim() === targetId) {
+      return String(rows[i][4] !== undefined && rows[i][4] !== null ? rows[i][4] : '').trim();
+    }
+  }
+  return '';
+}
+
+function parseExpiryMs(rawExpiry) {
+  if (rawExpiry instanceof Date) {
+    return rawExpiry.getTime();
+  }
+  if (typeof rawExpiry === 'number') {
+    return rawExpiry;
+  }
+  var str = String(rawExpiry || '').trim();
+  if (!str) return NaN;
+  if (/^\d+$/.test(str)) {
+    return Number(str);
+  }
+  return new Date(str).getTime();
+}
+
+function readActiveShareLinks(linkSheet) {
+  var rows = linkSheet.getDataRange().getValues();
+  var nowMs = new Date().getTime();
+  var activeByLedger = {};
+  var tokenMap = {};
+
+  for (var i = 0; i < rows.length; i++) {
+    if (i === 0 && String(rows[i][0]).trim().toLowerCase() === 'ledgerid') continue;
+    var lId = String(rows[i][0] || '').trim();
+    var tok = String(rows[i][1] || '').trim();
+    var createdAtRaw = rows[i][2];
+    var expiresAtRaw = rows[i][3];
+    var activeRaw = rows[i][4];
+
+    var isActive =
+      activeRaw === true ||
+      String(activeRaw || '').trim().toLowerCase() === 'true' ||
+      String(activeRaw || '').trim() === '1';
+
+    if (!lId || !tok || !isActive) continue;
+
+    var expMs = parseExpiryMs(expiresAtRaw);
+    if (isNaN(expMs)) continue;
+
+    if (expMs <= nowMs) {
+      linkSheet.getRange(i + 1, 5).setValue(false);
+      continue;
+    }
+
+    var createdIso = createdAtRaw instanceof Date
+      ? createdAtRaw.toISOString()
+      : String(createdAtRaw || '').trim();
+    var expiresIso = expiresAtRaw instanceof Date
+      ? expiresAtRaw.toISOString()
+      : (typeof expiresAtRaw === 'number' || /^\d+$/.test(String(expiresAtRaw).trim())
+          ? new Date(Number(expiresAtRaw)).toISOString()
+          : String(expiresAtRaw || '').trim());
+
+    var record = {
+      ledgerId: lId,
+      token: tok,
+      createdAt: createdIso,
+      expiresAt: expiresIso,
+      expiresMs: expMs,
+      active: true
+    };
+    activeByLedger[lId] = record;
+    tokenMap[tok] = record;
+  }
+
+  return { activeByLedger: activeByLedger, tokenMap: tokenMap };
+}
+
+function doGet(e) {
+  var sheets = ensureSheets(getSpreadsheet());
+  var tz = sheets.tz;
+  var ledgerSheet = sheets.ledgerSheet;
+  var teamSheet = sheets.teamSheet;
+  var txSheet = sheets.txSheet;
+  var linkSheet = sheets.linkSheet;
+  var today = sheets.today;
+
+  var params = (e && e.parameter) ? e.parameter : {};
+
+  if (params.action === 'verify_pin') {
+    var checkId = String(params.ledgerId || '').trim();
+    var providedPin = String(params.pin || '').trim();
+    var actualPin = getLedgerPinById(ledgerSheet, checkId);
+    var isValid = !actualPin || actualPin === providedPin;
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        status: 'ok',
+        valid: isValid,
+        hasPin: Boolean(actualPin)
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (params.action === 'verify_share') {
+    var reqToken = String(params.token || '').trim();
+    var linkInfo = readActiveShareLinks(linkSheet);
+    var matched = reqToken ? linkInfo.tokenMap[reqToken] : null;
+    if (!matched) {
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          status: 'ok',
+          valid: false,
+          reason: 'Link is expired or no longer active.'
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var targetLedgerId = matched.ledgerId;
+    var ledgerRowsAll = ledgerSheet.getDataRange().getValues();
+    var targetLedgerObj = { id: targetLedgerId, name: targetLedgerId, createdDate: today, status: 'active' };
+    for (var lr = 0; lr < ledgerRowsAll.length; lr++) {
+      if (lr === 0 && String(ledgerRowsAll[lr][0]).trim().toLowerCase() === 'ledgerid') continue;
+      if (String(ledgerRowsAll[lr][0] || '').trim() === targetLedgerId) {
+        targetLedgerObj = {
+          id: targetLedgerId,
+          name: String(ledgerRowsAll[lr][1] || targetLedgerId).trim(),
+          createdDate: ledgerRowsAll[lr][2] instanceof Date
+            ? Utilities.formatDate(ledgerRowsAll[lr][2], tz, 'yyyy-MM-dd')
+            : String(ledgerRowsAll[lr][2] || today).trim(),
+          status: String(ledgerRowsAll[lr][3] || 'active').trim().toLowerCase() === 'archived' ? 'archived' : 'active'
+        };
+        break;
+      }
+    }
+
+    var scopedTx = [];
+    var txRowsAll = txSheet.getDataRange().getValues();
+    for (var ti = 0; ti < txRowsAll.length; ti++) {
+      if (ti === 0 && String(txRowsAll[ti][0]).trim().toLowerCase() === 'id') continue;
+      var rLedger = String(txRowsAll[ti][7] || '').trim() || 'ledger_default';
+      if (rLedger !== targetLedgerId) continue;
+      var rawD = txRowsAll[ti][1];
+      var dStr = rawD instanceof Date ? Utilities.formatDate(rawD, tz, 'yyyy-MM-dd') : String(rawD || today).trim();
+      scopedTx.push({
+        id: String(txRowsAll[ti][0] || ('exp_' + ti)),
+        createdDate: dStr,
+        description: String(txRowsAll[ti][2] || 'Expense'),
+        amount: parseFloat(txRowsAll[ti][3]) || 0,
+        paidBy: String(txRowsAll[ti][4] || '').trim(),
+        splitBetween: String(txRowsAll[ti][5] || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean),
+        type: String(txRowsAll[ti][6] || 'expense').trim().toLowerCase(),
+        ledgerId: targetLedgerId
+      });
+    }
+
+    var scopedMembers = [];
+    var teamRowsAll = teamSheet.getDataRange().getValues();
+    for (var mj = 0; mj < teamRowsAll.length; mj++) {
+      if (mj === 0 && String(teamRowsAll[mj][0]).trim().toLowerCase() === 'ledgerid') continue;
+      if (String(teamRowsAll[mj][0] || '').trim() === targetLedgerId) {
+        var mName = String(teamRowsAll[mj][1] || '').trim();
+        if (mName && scopedMembers.indexOf(mName) === -1) scopedMembers.push(mName);
+      }
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        status: 'ok',
+        valid: true,
+        share: matched,
+        ledger: targetLedgerObj,
+        expenses: scopedTx,
+        members: scopedMembers
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var ledgerRows = ledgerSheet.getDataRange().getValues();
+  var ledgers = [];
+  var ledgerIdsSeen = {};
+
+  for (var k = 0; k < ledgerRows.length; k++) {
+    var lId = String(ledgerRows[k][0] || '').trim();
+    var lName = String(ledgerRows[k][1] || '').trim();
+    if (!lId) continue;
+    if (k === 0 && lId.toLowerCase() === 'ledgerid') continue;
+
+    if (!ledgerIdsSeen[lId]) {
+      ledgerIdsSeen[lId] = true;
+      var cDate = ledgerRows[k][2] instanceof Date
+        ? Utilities.formatDate(ledgerRows[k][2], tz, 'yyyy-MM-dd')
+        : String(ledgerRows[k][2] || today).trim();
+      var statusVal = String(ledgerRows[k][3] || 'active').trim().toLowerCase();
+      if (statusVal !== 'archived') statusVal = 'active';
+      var pinVal = String(ledgerRows[k][4] !== undefined && ledgerRows[k][4] !== null ? ledgerRows[k][4] : '').trim();
+      ledgers.push({
+        id: lId,
+        name: lName || lId,
+        createdDate: cDate,
+        status: statusVal,
+        pin: pinVal,
+        hasPin: Boolean(pinVal)
+      });
+    }
+  }
+
+  if (!ledgerIdsSeen['ledger_default']) {
+    ledgerSheet.appendRow(['ledger_default', 'Lunch Ledger', today, 'active', '']);
+    ledgers.unshift({ id: 'ledger_default', name: 'Lunch Ledger', createdDate: today, status: 'active', pin: '', hasPin: false });
+    ledgerIdsSeen['ledger_default'] = true;
+  }
+
+  var txRows = txSheet.getDataRange().getValues();
+  var expenses = [];
+
+  for (var i = 0; i < txRows.length; i++) {
+    var row = txRows[i];
+    if (i === 0 && String(row[0]).trim().toLowerCase() === 'id') continue;
+    if (!row[0] && !row[2] && !row[3]) continue;
+
+    var rawDate = row[1];
+    var dateStr = rawDate instanceof Date
+      ? Utilities.formatDate(rawDate, tz, 'yyyy-MM-dd')
+      : String(rawDate || today).trim();
+
+    var rowLedgerId = String(row[7] || '').trim() || 'ledger_default';
+    if (!ledgerIdsSeen[rowLedgerId]) {
+      ledgerIdsSeen[rowLedgerId] = true;
+      ledgers.push({ id: rowLedgerId, name: rowLedgerId, createdDate: today, status: 'active', pin: '', hasPin: false });
+    }
+
+    expenses.push({
+      id: String(row[0] || ('exp_' + i)),
+      createdDate: dateStr,
+      description: String(row[2] || 'Expense'),
+      amount: parseFloat(row[3]) || 0,
+      paidBy: String(row[4] || '').trim(),
+      splitBetween: String(row[5] || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean),
+      type: String(row[6] || 'expense').trim().toLowerCase(),
+      ledgerId: rowLedgerId
+    });
+  }
+
+  var teamRows = teamSheet.getDataRange().getValues();
+  var teamsByLedgerId = {};
+  ledgers.forEach(function(l) { teamsByLedgerId[l.id] = []; });
+
+  for (var j = 0; j < teamRows.length; j++) {
+    var tLedgerId = String(teamRows[j][0] || '').trim();
+    var mName = String(teamRows[j][1] || '').trim();
+    if (!tLedgerId || !mName) continue;
+    if (j === 0 && tLedgerId.toLowerCase() === 'ledgerid') continue;
+
+    if (!teamsByLedgerId[tLedgerId]) {
+      teamsByLedgerId[tLedgerId] = [];
+    }
+    if (teamsByLedgerId[tLedgerId].indexOf(mName) === -1) {
+      teamsByLedgerId[tLedgerId].push(mName);
+    }
+  }
+
+  var activeLinksInfo = readActiveShareLinks(linkSheet);
+  SpreadsheetApp.flush();
+
+  return ContentService
+    .createTextOutput(JSON.stringify({
+      status: 'ok',
+      version: 'v7_share_links_15d',
+      ledgers: ledgers,
+      expenses: expenses,
+      teamsByLedgerId: teamsByLedgerId,
+      activeShareLinksByLedgerId: activeLinksInfo.activeByLedger
+    }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    var sheets = ensureSheets(getSpreadsheet());
+    var ledgerSheet = sheets.ledgerSheet;
+    var teamSheet = sheets.teamSheet;
+    var txSheet = sheets.txSheet;
+    var linkSheet = sheets.linkSheet;
+    var today = sheets.today;
+
+    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    var payload = JSON.parse(rawBody);
+    var action = payload.action;
+
+    if (action === 'generate_share_link') {
+      var sLedgerId = String(payload.ledgerId || '').trim();
+      var token = String(payload.token || '').trim();
+      var createdAt = String(payload.createdAt || new Date().toISOString()).trim();
+      var expiresAt = String(payload.expiresAt || new Date(Date.now() + 15 * 86400000).toISOString()).trim();
+
+      var shRows = linkSheet.getDataRange().getValues();
+      for (var shIdx = 1; shIdx < shRows.length; shIdx++) {
+        if (String(shRows[shIdx][0] || '').trim() === sLedgerId) {
+          linkSheet.getRange(shIdx + 1, 5).setValue(false);
+        }
+      }
+      if (sLedgerId && token) {
+        var nextRow = linkSheet.getLastRow() + 1;
+        linkSheet.appendRow([sLedgerId, token, createdAt, expiresAt, true]);
+        linkSheet.getRange(nextRow, 3, 1, 2).setNumberFormat('@').setValues([[createdAt, expiresAt]]);
+        linkSheet.getRange(nextRow, 5).setValue(true);
+      }
+    } else if (action === 'revoke_share_link') {
+      var revLedgerId = String(payload.ledgerId || '').trim();
+      var revRows = linkSheet.getDataRange().getValues();
+      for (var rvIdx = 1; rvIdx < revRows.length; rvIdx++) {
+        if (String(revRows[rvIdx][0] || '').trim() === revLedgerId) {
+          linkSheet.getRange(rvIdx + 1, 5).setValue(false);
+        }
+      }
+    } else if (action === 'add_ledger') {
+      var newId = String(payload.ledgerId || ('ledger_' + new Date().getTime())).trim();
+      var newName = String(payload.ledgerName || '').trim();
+      var cDate = String(payload.createdDate || today).trim();
+      var pinStr = String(payload.pin || '').trim();
+
+      var lData = ledgerSheet.getDataRange().getValues();
+      var idExists = false;
+      for (var k = 0; k < lData.length; k++) {
+        if (String(lData[k][0]).trim() === newId) {
+          idExists = true;
+          break;
+        }
+      }
+      if (newId && newName && !idExists) {
+        ledgerSheet.appendRow([newId, newName, cDate, 'active', pinStr]);
+        ledgerSheet.getRange(ledgerSheet.getLastRow(), 5).setNumberFormat('@').setValue(pinStr);
+      }
+
+      if (Array.isArray(payload.initialMembers) && payload.initialMembers.length > 0) {
+        payload.initialMembers.forEach(function(m) {
+          var cleanM = String(m || '').trim();
+          if (cleanM) {
+            teamSheet.appendRow([newId, cleanM, cDate]);
+          }
+        });
+      }
+    } else if (action === 'rename_ledger') {
+      var targetId = String(payload.ledgerId || '').trim();
+      var updatedName = String(payload.newName || '').trim();
+      var lRows = ledgerSheet.getDataRange().getValues();
+      var found = false;
+      for (var i = 0; i < lRows.length; i++) {
+        if (String(lRows[i][0]).trim() === targetId) {
+          ledgerSheet.getRange(i + 1, 2).setValue(updatedName);
+          found = true;
+          break;
+        }
+      }
+      if (!found && targetId && updatedName) {
+        ledgerSheet.appendRow([targetId, updatedName, today, 'active', '']);
+      }
+    } else if (action === 'archive_ledger' || action === 'unarchive_ledger') {
+      var statusLedgerId = String(payload.ledgerId || '').trim();
+      var storedPin1 = getLedgerPinById(ledgerSheet, statusLedgerId);
+      var reqPin1 = String(payload.pin || '').trim();
+      if (storedPin1 && storedPin1 !== reqPin1) {
+        throw new Error('Invalid PIN for archive/unarchive.');
+      }
+
+      var nextStatus = action === 'archive_ledger' ? 'archived' : 'active';
+      var sRows = ledgerSheet.getDataRange().getValues();
+      var statusFound = false;
+      for (var sIdx = 0; sIdx < sRows.length; sIdx++) {
+        if (String(sRows[sIdx][0]).trim() === statusLedgerId) {
+          ledgerSheet.getRange(sIdx + 1, 4).setValue(nextStatus);
+          statusFound = true;
+          break;
+        }
+      }
+      if (!statusFound && statusLedgerId) {
+        ledgerSheet.appendRow([statusLedgerId, String(payload.ledgerName || statusLedgerId), today, nextStatus, '']);
+      }
+    } else if (action === 'delete_ledger') {
+      var delId = String(payload.ledgerId || '').trim();
+      var storedPin2 = getLedgerPinById(ledgerSheet, delId);
+      var reqPin2 = String(payload.pin || '').trim();
+      if (storedPin2 && storedPin2 !== reqPin2) {
+        throw new Error('Invalid PIN for delete.');
+      }
+
+      if (delId && delId !== 'ledger_default') {
+        var dLedgerRows = ledgerSheet.getDataRange().getValues();
+        for (var d1 = dLedgerRows.length - 1; d1 >= 0; d1--) {
+          if (String(dLedgerRows[d1][0]).trim() === delId) {
+            ledgerSheet.deleteRow(d1 + 1);
+          }
+        }
+        var dTeamRows = teamSheet.getDataRange().getValues();
+        for (var d2 = dTeamRows.length - 1; d2 >= 0; d2--) {
+          if (String(dTeamRows[d2][0]).trim() === delId) {
+            teamSheet.deleteRow(d2 + 1);
+          }
+        }
+        var dTxRows = txSheet.getDataRange().getValues();
+        for (var d3 = dTxRows.length - 1; d3 >= 0; d3--) {
+          if (String(dTxRows[d3][7]).trim() === delId) {
+            txSheet.deleteRow(d3 + 1);
+          }
+        }
+        var dLinkRows = linkSheet.getDataRange().getValues();
+        for (var d4 = dLinkRows.length - 1; d4 >= 1; d4--) {
+          if (String(dLinkRows[d4][0]).trim() === delId) {
+            linkSheet.deleteRow(d4 + 1);
+          }
+        }
+      }
+    } else if (action === 'add_expense') {
+      var exp = payload.expense;
+      txSheet.appendRow([
+        String(exp.id || ('exp_' + new Date().getTime())),
+        String(exp.createdDate || today),
+        String(exp.description || 'Expense'),
+        Number(exp.amount) || 0,
+        String(exp.paidBy || '').trim(),
+        (exp.splitBetween || []).join(', '),
+        String(exp.type || 'expense'),
+        String(exp.ledgerId || 'ledger_default').trim()
+      ]);
+    } else if (action === 'edit_expense') {
+      var edited = payload.expense;
+      var editTxId = String(edited.id || '').trim();
+      var txEditRows = txSheet.getDataRange().getValues();
+      for (var eIdx = 0; eIdx < txEditRows.length; eIdx++) {
+        if (String(txEditRows[eIdx][0]).trim() === editTxId) {
+          txSheet.getRange(eIdx + 1, 2, 1, 5).setValues([[
+            String(edited.createdDate || today),
+            String(edited.description || 'Expense'),
+            Number(edited.amount) || 0,
+            String(edited.paidBy || '').trim(),
+            (edited.splitBetween || []).join(', ')
+          ]]);
+          break;
+        }
+      }
+    } else if (action === 'delete_expense') {
+      var delTxId = String(payload.expenseId || '').trim();
+      var txDelRows = txSheet.getDataRange().getValues();
+      for (var tIdx = txDelRows.length - 1; tIdx >= 0; tIdx--) {
+        if (String(txDelRows[tIdx][0]).trim() === delTxId) {
+          txSheet.deleteRow(tIdx + 1);
+        }
+      }
+    } else if (action === 'add_participant') {
+      var tLedgerId = String(payload.ledgerId || 'ledger_default').trim();
+      var newMember = String(payload.name || '').trim();
+      var addedDate = String(payload.addedDate || today).trim();
+      var rows = teamSheet.getDataRange().getValues();
+      var exists = false;
+      for (var r = 0; r < rows.length; r++) {
+        if (String(rows[r][0]).trim() === tLedgerId && String(rows[r][1]).trim().toLowerCase() === newMember.toLowerCase()) {
+          exists = true;
+          break;
+        }
+      }
+      if (tLedgerId && newMember && !exists) {
+        teamSheet.appendRow([tLedgerId, newMember, addedDate]);
+      }
+    } else if (action === 'remove_participant') {
+      var delLedgerId = String(payload.ledgerId || 'ledger_default').trim();
+      var targetMember = String(payload.name || '').trim().toLowerCase();
+      var pRows = teamSheet.getDataRange().getValues();
+      for (var idx = pRows.length - 1; idx >= 0; idx--) {
+        if (String(pRows[idx][0]).trim() === delLedgerId && String(pRows[idx][1]).trim().toLowerCase() === targetMember) {
+          teamSheet.deleteRow(idx + 1);
+        }
+      }
+    }
+
+    SpreadsheetApp.flush();
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'ok', action: action }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}`;
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const CONFIG_KEY = 'expense_tracker_gas_url_v3';
+
+    const savedGasUrl = (localStorage.getItem(CONFIG_KEY) || '').trim();
+    const activeGasUrl = (!savedGasUrl || OLD_GAS_URLS.includes(savedGasUrl))
+      ? DEFAULT_GAS_URL
+      : savedGasUrl;
+    localStorage.setItem(CONFIG_KEY, activeGasUrl);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const incomingShareToken = (urlParams.get('share') || '').trim();
+
+    let state = {
+      gasUrl: activeGasUrl,
+      currentView: incomingShareToken ? 'shared_loading' : 'selection',
+      isViewOnlyShare: Boolean(incomingShareToken),
+      shareToken: incomingShareToken,
+      activeShareRecord: null,
+      activeShareLinksByLedgerId: {},
+      activeLedgerId: DEFAULT_LEDGER_ID,
+      verifiedPinsByLedgerId: {},
+      pendingPinContext: null,
+      pendingDeleteLedgerId: null,
+      ledgers: [],
+      teamsByLedgerId: {},
+      expenses: [],
+      hasLoadedFromSheet: false,
+      isSyncing: false,
+      lastFetchTime: 0,
+      writeInFlightUntil: 0
+    };
+
+    // =========================================================================
+    // 3. INITIALIZATION & AUTOMATIC LIVE CONNECTION ON PAGE LOAD
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      initPwaSupport();
+
+      document.getElementById('appsScriptBlock').textContent = APPS_SCRIPT_CODE;
+      document.getElementById('gasUrlInput').value = state.gasUrl;
+
+      const today = getTodayISO();
+      document.getElementById('dateInput').value = today;
+      document.getElementById('todayBadge').textContent = formatDisplayDate(today);
+
+      const accordion = document.getElementById('statsAccordion');
+      if (window.innerWidth >= 1024) {
+        accordion.setAttribute('open', '');
+      } else {
+        accordion.removeAttribute('open');
+      }
+
+      if (state.isViewOnlyShare && state.shareToken) {
+        initViewOnlyShareSession(state.shareToken);
+      } else {
+        renderLedgerSelectionCards();
+        fetchFromGoogleSheets(true);
+      }
+
+      window.addEventListener('focus', () => {
+        if (
+          !state.isViewOnlyShare &&
+          state.gasUrl &&
+          !state.isSyncing &&
+          Date.now() > state.writeInFlightUntil &&
+          Date.now() - state.lastFetchTime > 5000
+        ) {
+          fetchFromGoogleSheets(true);
+        }
+      });
+    });
+
+    // =========================================================================
+    // 4. VIEW-ONLY 15-DAY SHARE LINK ENGINE (SINGLE ACTIVE LINK PER LEDGER)
+    // =========================================================================
+    function buildShareUrl(token) {
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.hash = '';
+      url.searchParams.set('share', token);
+      return url.toString();
+    }
+
+    function generateTokenString() {
+      const rand = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+      return `shr_${Date.now().toString(36)}_${rand}`;
+    }
+
+    async function generateLedgerShareLink() {
+      const activeObj = getActiveLedgerObj();
+      if (!activeObj) return;
+
+      const nowMs = Date.now();
+      const createdAt = new Date(nowMs).toISOString();
+      const expiresAt = new Date(nowMs + SHARE_VALIDITY_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      const token = generateTokenString();
+
+      const record = {
+        ledgerId: activeObj.id,
+        token,
+        createdAt,
+        expiresAt,
+        active: true
+      };
+
+      state.activeShareLinksByLedgerId[activeObj.id] = record;
+      renderShareLinkUI();
+      copyShareLink(true);
+      showToast(`Generated 15-day view-only link for "${activeObj.name}"`, 'success');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'generate_share_link',
+          ledgerId: activeObj.id,
+          token,
+          createdAt,
+          expiresAt
+        });
+      }
+    }
+
+    async function revokeActiveShareLink() {
+      const activeObj = getActiveLedgerObj();
+      if (!activeObj) return;
+
+      delete state.activeShareLinksByLedgerId[activeObj.id];
+      renderShareLinkUI();
+      showToast('Active share link revoked', 'info');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'revoke_share_link',
+          ledgerId: activeObj.id
+        });
+      }
+    }
+
+    function renderShareLinkUI() {
+      const activeObj = getActiveLedgerObj();
+      if (!activeObj) return;
+
+      const badge = document.getElementById('shareLinkStatusBadge');
+      const box = document.getElementById('activeShareLinkBox');
+      const input = document.getElementById('shareLinkUrlInput');
+      const expiryLabel = document.getElementById('shareLinkExpiryLabel');
+
+      const linkRec = state.activeShareLinksByLedgerId[activeObj.id];
+      const nowMs = Date.now();
+      const expMs = linkRec ? new Date(linkRec.expiresAt).getTime() : 0;
+
+      if (!linkRec || !linkRec.active || isNaN(expMs) || expMs <= nowMs) {
+        badge.textContent = 'No Active Link';
+        badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0';
+        box.classList.add('hidden');
+        input.value = '';
+        return;
+      }
+
+      const daysLeft = Math.max(1, Math.ceil((expMs - nowMs) / (24 * 60 * 60 * 1000)));
+      const expDateFormatted = new Date(expMs).toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+
+      badge.textContent = '1 Active Link';
+      badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0';
+      box.classList.remove('hidden');
+      input.value = buildShareUrl(linkRec.token);
+      expiryLabel.textContent = `Expires in ${daysLeft}d (${expDateFormatted})`;
+    }
+
+    function copyShareLink(silent = false) {
+      const input = document.getElementById('shareLinkUrlInput');
+      if (!input || !input.value) return;
+      navigator.clipboard.writeText(input.value).then(() => {
+        if (!silent) showToast('View-only share link copied', 'success');
+      });
+    }
+
+    async function initViewOnlyShareSession(token) {
+      updateSyncUI('syncing', 'Validating view-only link...');
+      document.getElementById('headerRightControls').classList.add('hidden');
+
+      try {
+        const verifyUrl = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=verify_share&token=${encodeURIComponent(token)}&t=${Date.now()}`;
+        const res = await fetch(verifyUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        if (!data || !data.valid || !data.ledger) {
+          showExpiredShareScreen(data && data.reason ? data.reason : 'This share link has expired (15-day limit) or was replaced.');
+          return;
+        }
+
+        const ledgerObj = {
+          id: String(data.ledger.id),
+          name: String(data.ledger.name),
+          createdDate: normalizeDateString(data.ledger.createdDate),
+          status: String(data.ledger.status || 'active').trim().toLowerCase() === 'archived' ? 'archived' : 'active',
+          pin: '',
+          hasPin: false
+        };
+
+        state.ledgers = [ledgerObj];
+        state.activeLedgerId = ledgerObj.id;
+        state.activeShareRecord = data.share || null;
+        state.teamsByLedgerId = {
+          [ledgerObj.id]: Array.isArray(data.members) ? data.members : []
+        };
+        state.expenses = Array.isArray(data.expenses)
+          ? data.expenses.map(normalizeExpense).filter(e => e.ledgerId === ledgerObj.id)
+          : [];
+
+        applyViewOnlyWorkspaceMode(ledgerObj, data.share);
+        updateSyncUI('connected', 'View-Only • Live Ledger');
+      } catch (err) {
+        console.error('Failed to validate share link:', err);
+        showExpiredShareScreen('Unable to verify this share link. It may have expired or the service is unreachable.');
+      }
+    }
+
+    function showExpiredShareScreen(reasonText) {
+      state.currentView = 'shared_expired';
+      document.getElementById('ledgerSelectionScreen').classList.add('hidden');
+      document.getElementById('ledgerWorkspaceScreen').classList.add('hidden');
+      document.getElementById('mobileBottomNav').classList.add('hidden');
+      document.getElementById('headerRightControls').classList.add('hidden');
+      document.getElementById('backToLedgersBtn').classList.add('hidden');
+      document.getElementById('headerRenameLedgerBtn').classList.add('hidden');
+
+      document.getElementById('headerMainTitle').textContent = 'Shared Link';
+      document.getElementById('viewOnlyBadge').classList.add('hidden');
+      document.getElementById('expiredLinkMessage').textContent = reasonText;
+      document.getElementById('expiredLinkScreen').classList.remove('hidden');
+      updateSyncUI('error', 'Link Expired / Invalid');
+    }
+
+    function applyViewOnlyWorkspaceMode(ledgerObj, shareMeta) {
+      state.currentView = 'workspace';
+      document.getElementById('expiredLinkScreen').classList.add('hidden');
+      document.getElementById('ledgerSelectionScreen').classList.add('hidden');
+      document.getElementById('ledgerWorkspaceScreen').classList.remove('hidden');
+
+      document.getElementById('backToLedgersBtn').classList.add('hidden');
+      document.getElementById('headerRenameLedgerBtn').classList.add('hidden');
+      document.getElementById('workspaceLeftColumn').classList.add('hidden');
+      document.getElementById('workspaceRightColumn').className = 'lg:col-span-12 space-y-6';
+
+      document.getElementById('headerMainTitle').textContent = ledgerObj.name;
+      document.getElementById('headerBrandIcon').className = 'fa-solid fa-eye text-base';
+      document.getElementById('viewOnlyBadge').classList.remove('hidden');
+      document.getElementById('viewOnlyBanner').classList.remove('hidden');
+      document.getElementById('viewOnlyLedgerName').textContent = ledgerObj.name;
+      document.getElementById('transactionsSubtitle').textContent = 'Read-only view of logged expenses & settlements';
+
+      if (shareMeta && shareMeta.expiresAt) {
+        const expMs = new Date(shareMeta.expiresAt).getTime();
+        const daysLeft = Math.max(1, Math.ceil((expMs - Date.now()) / (24 * 60 * 60 * 1000)));
+        document.getElementById('viewOnlyExpiryText').textContent = `Expires in ${daysLeft}d`;
+      }
+
+      document.getElementById('mobileBottomNav').classList.remove('hidden');
+      document.getElementById('mobileBottomNavGrid').className = 'grid grid-cols-2 gap-1';
+      document.getElementById('mobileBottomNavGrid').innerHTML = `
+        <button
+          type="button"
+          data-tab="balances"
+          onclick="switchMobileTab('balances')"
+          class="m-tab-btn py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-emerald-700 bg-emerald-50/80 transition"
+        >
+          <i class="fa-solid fa-scale-balanced text-sm"></i>
+          <span>Balances</span>
+        </button>
+        <button
+          type="button"
+          data-tab="transactions"
+          onclick="switchMobileTab('transactions')"
+          class="m-tab-btn py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 transition"
+        >
+          <i class="fa-solid fa-list-ul text-sm"></i>
+          <span>Transactions</span>
+        </button>
+      `;
+
+      renderWorkspace(false);
+      if (window.innerWidth < 1024) {
+        switchMobileTab('balances');
+      }
+    }
+
+    // =========================================================================
+    // 5. RELATIONAL SELECTORS (Strictly Bounded by LedgerID)
+    // =========================================================================
+    function getLedgerById(ledgerId) {
+      return state.ledgers.find(l => l.id === ledgerId) || state.ledgers[0] || {
+        id: DEFAULT_LEDGER_ID,
+        name: DEFAULT_LEDGER_NAME,
+        createdDate: getTodayISO(),
+        status: 'active',
+        pin: '',
+        hasPin: false
+      };
+    }
+
+    function getActiveLedgerObj() {
+      return getLedgerById(state.activeLedgerId);
+    }
+
+    function getParticipantsForLedgerId(ledgerId) {
+      const list = state.teamsByLedgerId[ledgerId];
+      return Array.isArray(list) ? list : [];
+    }
+
+    function getExpensesForLedgerId(ledgerId) {
+      return state.expenses.filter(e => (e.ledgerId || DEFAULT_LEDGER_ID) === ledgerId);
+    }
+
+    function getActiveParticipants() {
+      return getParticipantsForLedgerId(state.activeLedgerId);
+    }
+
+    function getActiveExpenses() {
+      return getExpensesForLedgerId(state.activeLedgerId);
+    }
+
+    // =========================================================================
+    // 6. FAST CACHED PIN VERIFICATION & SCREEN NAVIGATION
+    // =========================================================================
+    function showLedgerSelectionScreen() {
+      if (state.isViewOnlyShare) return;
+      state.currentView = 'selection';
+      document.getElementById('ledgerSelectionScreen').classList.remove('hidden');
+      document.getElementById('ledgerWorkspaceScreen').classList.add('hidden');
+      document.getElementById('backToLedgersBtn').classList.add('hidden');
+      document.getElementById('headerRenameLedgerBtn').classList.add('hidden');
+      document.getElementById('mobileBottomNav').classList.add('hidden');
+
+      document.getElementById('headerMainTitle').textContent = 'My Ledgers';
+      document.getElementById('headerBrandIcon').className = 'fa-solid fa-layer-group text-base';
+
+      renderLedgerSelectionCards();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function requestLedgerPinAction(ledgerId, actionType) {
+      if (state.isViewOnlyShare) return;
+      const ledgerObj = getLedgerById(ledgerId);
+      if (!ledgerObj) return;
+
+      if (actionType === 'archive' && ledgerObj.id === DEFAULT_LEDGER_ID) {
+        showToast('Default Lunch Ledger cannot be archived', 'info');
+        return;
+      }
+      if (actionType === 'delete' && ledgerObj.id === DEFAULT_LEDGER_ID) {
+        showToast('Default Lunch Ledger cannot be deleted', 'info');
+        return;
+      }
+
+      if (!state.hasLoadedFromSheet && state.gasUrl) {
+        await fetchFromGoogleSheets(true);
+      }
+
+      const freshLedger = getLedgerById(ledgerId);
+      if (!freshLedger) return;
+
+      const requiresPin = Boolean(freshLedger.pin || freshLedger.hasPin);
+      if (!requiresPin) {
+        executeAuthorizedLedgerAction(freshLedger.id, actionType, '');
+        return;
+      }
+
+      state.pendingPinContext = { ledgerId: freshLedger.id, actionType };
+      document.getElementById('pinVerifyInput').value = '';
+      document.getElementById('pinVerifyErrorMsg').classList.add('hidden');
+
+      const iconBox = document.getElementById('pinModalIconBox');
+      const titleEl = document.getElementById('pinModalTitle');
+      const promptEl = document.getElementById('pinModalPromptText');
+      const submitBtn = document.getElementById('pinVerifySubmitBtn');
+
+      if (actionType === 'delete') {
+        iconBox.className = 'w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center';
+        titleEl.textContent = 'Authorize Ledger Deletion';
+        promptEl.innerHTML = `Enter the security PIN for <strong class="text-slate-900">${escapeHtml(freshLedger.name)}</strong> to proceed with permanent deletion.`;
+        submitBtn.className = 'px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition';
+      } else if (actionType === 'archive' || actionType === 'unarchive') {
+        iconBox.className = 'w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center';
+        titleEl.textContent = actionType === 'archive' ? 'Authorize Archive' : 'Authorize Unarchive';
+        promptEl.innerHTML = `Enter the security PIN for <strong class="text-slate-900">${escapeHtml(freshLedger.name)}</strong> to ${actionType} it.`;
+        submitBtn.className = 'px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 transition';
+      } else {
+        iconBox.className = 'w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center';
+        titleEl.textContent = 'Unlock Ledger';
+        promptEl.innerHTML = `Enter the security PIN for <strong class="text-slate-900">${escapeHtml(freshLedger.name)}</strong> to view and manage expenses.`;
+        submitBtn.className = 'px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition';
+      }
+
+      document.getElementById('pinVerifyModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('pinVerifyInput').focus(), 40);
+    }
+
+    function closePinVerifyModal() {
+      state.pendingPinContext = null;
+      document.getElementById('pinVerifyModal').classList.add('hidden');
+    }
+
+    async function handlePinVerifySubmit(e) {
+      e.preventDefault();
+      if (!state.pendingPinContext) return;
+
+      const { ledgerId, actionType } = state.pendingPinContext;
+      const enteredPin = document.getElementById('pinVerifyInput').value.trim();
+      const errorEl = document.getElementById('pinVerifyErrorMsg');
+      const submitBtn = document.getElementById('pinVerifySubmitBtn');
+
+      if (!enteredPin) return;
+
+      const cachedLedger = getLedgerById(ledgerId);
+      const cachedPin = cachedLedger ? String(cachedLedger.pin || '').trim() : '';
+
+      if (cachedLedger && (!cachedLedger.hasPin || (cachedPin && cachedPin === enteredPin))) {
+        state.verifiedPinsByLedgerId[ledgerId] = enteredPin;
+        closePinVerifyModal();
+        await executeAuthorizedLedgerAction(ledgerId, actionType, enteredPin);
+        return;
+      }
+
+      if (!state.gasUrl) {
+        errorEl.classList.remove('hidden');
+        document.getElementById('pinVerifyInput').select();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span>Verifying...</span>';
+
+      try {
+        const verifyUrl = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}action=verify_pin&ledgerId=${encodeURIComponent(ledgerId)}&pin=${encodeURIComponent(enteredPin)}&t=${Date.now()}`;
+        const res = await fetch(verifyUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+        const data = await res.json();
+
+        if (data && data.valid === true) {
+          if (cachedLedger) cachedLedger.pin = enteredPin;
+          state.verifiedPinsByLedgerId[ledgerId] = enteredPin;
+          closePinVerifyModal();
+          await executeAuthorizedLedgerAction(ledgerId, actionType, enteredPin);
+          return;
+        }
+
+        errorEl.classList.remove('hidden');
+        document.getElementById('pinVerifyInput').select();
+      } catch (err) {
+        console.error('PIN verification failed:', err);
+        errorEl.classList.remove('hidden');
+        document.getElementById('pinVerifyInput').select();
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fa-solid fa-shield-check"></i><span>Verify &amp; Continue</span>';
+      }
+    }
+
+    async function executeAuthorizedLedgerAction(ledgerId, actionType, verifiedPin) {
+      if (actionType === 'open') {
+        enterLedgerWorkspace(ledgerId);
+      } else if (actionType === 'archive') {
+        await performArchiveLedger(ledgerId, verifiedPin);
+      } else if (actionType === 'unarchive') {
+        await performUnarchiveLedger(ledgerId, verifiedPin);
+      } else if (actionType === 'delete') {
+        openDeleteLedgerModal(ledgerId);
+      }
+    }
+
+    function enterLedgerWorkspace(ledgerId) {
+      const ledgerObj = getLedgerById(ledgerId);
+      if (!ledgerObj) return;
+
+      state.activeLedgerId = ledgerObj.id;
+      state.currentView = 'workspace';
+
+      if (!Array.isArray(state.teamsByLedgerId[ledgerObj.id])) {
+        state.teamsByLedgerId[ledgerObj.id] = [];
+      }
+
+      document.getElementById('ledgerSelectionScreen').classList.add('hidden');
+      document.getElementById('ledgerWorkspaceScreen').classList.remove('hidden');
+      document.getElementById('backToLedgersBtn').classList.remove('hidden');
+      document.getElementById('headerRenameLedgerBtn').classList.remove('hidden');
+      document.getElementById('mobileBottomNav').classList.remove('hidden');
+
+      document.getElementById('headerMainTitle').textContent = ledgerObj.name;
+      document.getElementById('headerBrandIcon').className =
+        ledgerObj.id === DEFAULT_LEDGER_ID ? 'fa-solid fa-utensils text-base' : 'fa-solid fa-folder-open text-base';
+
+      renderWorkspace(true);
+
+      const members = getActiveParticipants();
+      if (window.innerWidth < 1024) {
+        switchMobileTab(members.length === 0 ? 'group' : 'expense');
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    // =========================================================================
+    // 7. DATE & DATA NORMALIZATION HELPERS
+    // =========================================================================
+    function getTodayISO() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+    }
+
+    function normalizeDateString(raw) {
+      if (!raw) return getTodayISO();
+      const str = String(raw).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime())) {
+        const offset = parsed.getTimezoneOffset() * 60000;
+        return new Date(parsed.getTime() - offset).toISOString().slice(0, 10);
+      }
+      return getTodayISO();
+    }
+
+    function normalizeExpense(item, idx = 0) {
+      const splitArr = Array.isArray(item.splitBetween)
+        ? item.splitBetween.map(s => String(s).trim()).filter(Boolean)
+        : String(item.splitBetween || '').split(',').map(s => s.trim()).filter(Boolean);
+
+      return {
+        id: String(item.id || `exp_${Date.now()}_${idx}`),
+        createdDate: normalizeDateString(item.createdDate || item.CreatedDate),
+        description: String(item.description || item.Description || 'Expense').trim(),
+        amount: parseFloat(item.amount || item.Amount) || 0,
+        paidBy: String(item.paidBy || item.PaidBy || '').trim(),
+        splitBetween: splitArr,
+        type: String(item.type || item.Type || 'expense').trim().toLowerCase() === 'settlement' ? 'settlement' : 'expense',
+        ledgerId: String(item.ledgerId || item.LedgerID || DEFAULT_LEDGER_ID).trim() || DEFAULT_LEDGER_ID
+      };
+    }
+
+    function formatCurrency(val) {
+      const num = Math.abs(val) < 0.005 ? 0 : val;
+      return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatDisplayDate(isoDate) {
+      const d = new Date(isoDate + 'T00:00:00');
+      if (isNaN(d.getTime())) return isoDate;
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function getMonthKey(isoDate) {
+      return (isoDate || getTodayISO()).slice(0, 7);
+    }
+
+    function formatMonthLabel(monthKey) {
+      const [y, m] = monthKey.split('-');
+      const d = new Date(Number(y), Number(m) - 1, 1);
+      if (isNaN(d.getTime())) return monthKey;
+      return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    }
+
+    // =========================================================================
+    // 8. GOOGLE SHEETS 2-WAY SYNC ENGINE
+    // =========================================================================
+    function updateSyncUI(status, message) {
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncStatusText');
+      const icon = document.getElementById('refreshIcon');
+
+      if (status === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-ping';
+        text.textContent = message || 'Syncing Google Sheets...';
+        icon.classList.add('fa-spin');
+      } else if (status === 'connected') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        text.textContent = message || 'Connected • Live Google Sheets';
+        icon.classList.remove('fa-spin');
+      } else if (status === 'warning') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        text.textContent = message || 'Redeploy New Script Version';
+        icon.classList.remove('fa-spin');
+      } else if (status === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        text.textContent = message || 'Sync Error';
+        icon.classList.remove('fa-spin');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        text.textContent = 'Not Connected';
+        icon.classList.remove('fa-spin');
+      }
+    }
+
+    async function syncNow() {
+      if (state.isViewOnlyShare && state.shareToken) {
+        await initViewOnlyShareSession(state.shareToken);
+        return;
+      }
+      if (!state.gasUrl) {
+        state.gasUrl = DEFAULT_GAS_URL;
+      }
+      await fetchFromGoogleSheets(false);
+    }
+
+    async function fetchFromGoogleSheets(silent = false) {
+      if (!state.gasUrl) {
+        updateSyncUI('local');
+        return;
+      }
+
+      state.isSyncing = true;
+      updateSyncUI('syncing', 'Connecting & Fetching Sheets...');
+
+      try {
+        const cacheBusterUrl = `${state.gasUrl}${state.gasUrl.includes('?') ? '&' : '?'}t=${Date.now()}`;
+        const res = await fetch(cacheBusterUrl, {
+          method: 'GET',
+          redirect: 'follow',
+          cache: 'no-store'
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const banner = document.getElementById('versionWarningBanner');
+        if (data.version !== REQUIRED_SCRIPT_VERSION) {
+          banner.classList.remove('hidden');
+          updateSyncUI('warning', 'Old Script Version Active');
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        const normalizedLedgers = (Array.isArray(data.ledgers) ? data.ledgers : [])
+          .map(l => {
+            if (typeof l === 'string') {
+              const isDef = l.trim().toLowerCase() === 'lunch ledger';
+              return {
+                id: isDef ? DEFAULT_LEDGER_ID : 'ledger_' + l.trim().toLowerCase().replace(/\W+/g, '_'),
+                name: l.trim(),
+                createdDate: getTodayISO(),
+                status: 'active',
+                pin: '',
+                hasPin: false
+              };
+            }
+            const statusClean = String(l.status || 'active').trim().toLowerCase() === 'archived' ? 'archived' : 'active';
+            const pinClean = String(l.pin !== undefined && l.pin !== null ? l.pin : '').trim();
+            return {
+              id: String(l.id || DEFAULT_LEDGER_ID).trim(),
+              name: String(l.name || DEFAULT_LEDGER_NAME).trim(),
+              createdDate: normalizeDateString(l.createdDate),
+              status: statusClean,
+              pin: pinClean,
+              hasPin: Boolean(pinClean || l.hasPin)
+            };
+          })
+          .filter(l => l.id && l.name);
+
+        const seen = new Set();
+        const uniqueLedgers = [];
+        normalizedLedgers.forEach(l => {
+          if (!seen.has(l.id)) {
+            seen.add(l.id);
+            uniqueLedgers.push(l);
+          }
+        });
+
+        if (!seen.has(DEFAULT_LEDGER_ID)) {
+          uniqueLedgers.unshift({ id: DEFAULT_LEDGER_ID, name: DEFAULT_LEDGER_NAME, createdDate: getTodayISO(), status: 'active', pin: '', hasPin: false });
+        }
+        state.ledgers = uniqueLedgers;
+
+        state.expenses = Array.isArray(data.expenses)
+          ? data.expenses.map(normalizeExpense)
+          : [];
+
+        state.expenses.forEach(exp => {
+          if (exp.ledgerId && !state.ledgers.some(l => l.id === exp.ledgerId)) {
+            state.ledgers.push({ id: exp.ledgerId, name: exp.ledgerId, createdDate: exp.createdDate, status: 'active', pin: '', hasPin: false });
+          }
+        });
+
+        const updatedTeams = {};
+        state.ledgers.forEach(l => {
+          const arr = data.teamsByLedgerId && Array.isArray(data.teamsByLedgerId[l.id])
+            ? data.teamsByLedgerId[l.id]
+            : [];
+          updatedTeams[l.id] = [...new Set(arr.map(m => String(m).trim()).filter(Boolean))];
+        });
+        state.teamsByLedgerId = updatedTeams;
+
+        state.activeShareLinksByLedgerId =
+          data.activeShareLinksByLedgerId && typeof data.activeShareLinksByLedgerId === 'object'
+            ? data.activeShareLinksByLedgerId
+            : {};
+
+        if (!state.ledgers.some(l => l.id === state.activeLedgerId)) {
+          state.activeLedgerId = DEFAULT_LEDGER_ID;
+          if (state.currentView === 'workspace') {
+            showLedgerSelectionScreen();
+          }
+        }
+
+        state.hasLoadedFromSheet = true;
+
+        if (state.currentView === 'selection') {
+          renderLedgerSelectionCards();
+        } else if (state.currentView === 'workspace') {
+          const activeObj = getActiveLedgerObj();
+          document.getElementById('headerMainTitle').textContent = activeObj.name;
+          renderWorkspace(false);
+        }
+
+        state.lastFetchTime = Date.now();
+        if (data.version === REQUIRED_SCRIPT_VERSION) {
+          updateSyncUI('connected', 'Connected • Live Google Sheets');
+        }
+        if (!silent) showToast('Synced latest data from Google Sheets', 'success');
+      } catch (err) {
+        console.error('Fetch from Google Sheets failed:', err);
+        state.hasLoadedFromSheet = true;
+        updateSyncUI('error', 'Sync Failed');
+        if (state.currentView === 'selection') {
+          renderLedgerSelectionCards();
+        }
+        if (!silent) showToast('Could not pull from Google Sheets. Check Apps Script deployment.', 'error');
+      } finally {
+        state.isSyncing = false;
+      }
+    }
+
+    async function postToGoogleSheet(payload) {
+      if (!state.gasUrl || state.isViewOnlyShare) return;
+      state.writeInFlightUntil = Date.now() + 3000;
+      updateSyncUI('syncing', 'Writing to Google Sheets...');
+      try {
+        await fetch(state.gasUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        updateSyncUI('connected', 'Saved to Google Sheets');
+        setTimeout(() => fetchFromGoogleSheets(true), 1600);
+      } catch (err) {
+        console.error('POST to Google Sheet failed:', err);
+        updateSyncUI('error', 'Save Failed');
+        showToast('Failed to write to Google Sheets', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 9. LEDGER CREATION (WITH PIN), RENAMING, ARCHIVE & DELETE
+    // =========================================================================
+    function openNewLedgerModal() {
+      if (state.isViewOnlyShare) return;
+      document.getElementById('modalLedgerNameInput').value = '';
+      document.getElementById('modalLedgerPinInput').value = '';
+      document.getElementById('modalInitialMembersInput').value = '';
+      document.getElementById('newLedgerModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('modalLedgerNameInput').focus(), 50);
+    }
+
+    function closeNewLedgerModal() {
+      document.getElementById('newLedgerModal').classList.add('hidden');
+    }
+
+    async function handleModalCreateLedger(e) {
+      e.preventDefault();
+      if (state.isViewOnlyShare) return;
+      const name = document.getElementById('modalLedgerNameInput').value.trim();
+      const pin = document.getElementById('modalLedgerPinInput').value.trim();
+      const rawMembers = document.getElementById('modalInitialMembersInput').value;
+      const members = rawMembers
+        .split(',')
+        .map(m => m.trim())
+        .filter(Boolean);
+
+      if (!name) return;
+      if (!/^\d{4,6}$/.test(pin)) {
+        showToast('Please enter a valid 4 to 6 digit numeric PIN', 'error');
+        return;
+      }
+
+      closeNewLedgerModal();
+      await createNewLedger(name, pin, members);
+    }
+
+    async function createNewLedger(name, pin, initialMembers = []) {
+      const existingMatch = state.ledgers.find(l => l.name.toLowerCase() === name.toLowerCase());
+      if (existingMatch) {
+        showToast(`"${existingMatch.name}" already exists — verify PIN to open`, 'info');
+        requestLedgerPinAction(existingMatch.id, 'open');
+        return;
+      }
+
+      const newLedgerId = 'ledger_' + Date.now();
+      const uniqueMembers = [...new Set(initialMembers)];
+      const createdDate = getTodayISO();
+
+      state.ledgers.push({ id: newLedgerId, name, createdDate, status: 'active', pin, hasPin: true });
+      state.teamsByLedgerId[newLedgerId] = uniqueMembers;
+      state.verifiedPinsByLedgerId[newLedgerId] = pin;
+
+      enterLedgerWorkspace(newLedgerId);
+      showToast(`Created "${name}" with PIN protection`, 'success');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'add_ledger',
+          ledgerId: newLedgerId,
+          ledgerName: name,
+          createdDate,
+          pin,
+          initialMembers: uniqueMembers
+        });
+      }
+    }
+
+    function openRenameLedgerModal() {
+      if (state.isViewOnlyShare) return;
+      const activeObj = getActiveLedgerObj();
+      if (!activeObj) return;
+      document.getElementById('renameLedgerInput').value = activeObj.name;
+      document.getElementById('renameLedgerModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('renameLedgerInput').focus(), 50);
+    }
+
+    function closeRenameLedgerModal() {
+      document.getElementById('renameLedgerModal').classList.add('hidden');
+    }
+
+    async function handleRenameLedgerSubmit(e) {
+      e.preventDefault();
+      if (state.isViewOnlyShare) return;
+      const newName = document.getElementById('renameLedgerInput').value.trim();
+      if (!newName) return;
+
+      const activeObj = getActiveLedgerObj();
+      if (!activeObj || activeObj.name === newName) {
+        closeRenameLedgerModal();
+        return;
+      }
+
+      activeObj.name = newName;
+      closeRenameLedgerModal();
+
+      document.getElementById('headerMainTitle').textContent = newName;
+      renderWorkspace(false);
+      showToast(`Renamed ledger to "${newName}"`, 'success');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'rename_ledger',
+          ledgerId: activeObj.id,
+          newName
+        });
+      }
+    }
+
+    async function performArchiveLedger(ledgerId, verifiedPin) {
+      if (state.isViewOnlyShare) return;
+      const target = state.ledgers.find(l => l.id === ledgerId);
+      if (!target || target.id === DEFAULT_LEDGER_ID) return;
+
+      target.status = 'archived';
+      showToast(`Archived "${target.name}"`, 'info');
+
+      if (state.currentView === 'workspace' && state.activeLedgerId === target.id) {
+        showLedgerSelectionScreen();
+      } else {
+        renderLedgerSelectionCards();
+      }
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'archive_ledger',
+          ledgerId: target.id,
+          ledgerName: target.name,
+          pin: verifiedPin || state.verifiedPinsByLedgerId[target.id] || ''
+        });
+      }
+    }
+
+    async function performUnarchiveLedger(ledgerId, verifiedPin) {
+      if (state.isViewOnlyShare) return;
+      const target = state.ledgers.find(l => l.id === ledgerId);
+      if (!target) return;
+
+      target.status = 'active';
+      showToast(`Unarchived "${target.name}"`, 'success');
+
+      if (state.currentView === 'workspace' && state.activeLedgerId === target.id) {
+        renderWorkspace(false);
+      } else {
+        renderLedgerSelectionCards();
+      }
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'unarchive_ledger',
+          ledgerId: target.id,
+          ledgerName: target.name,
+          pin: verifiedPin || state.verifiedPinsByLedgerId[target.id] || ''
+        });
+      }
+    }
+
+    function toggleArchiveCurrentLedger() {
+      if (state.isViewOnlyShare) return;
+      const activeObj = getActiveLedgerObj();
+      if (!activeObj) return;
+      requestLedgerPinAction(activeObj.id, activeObj.status === 'archived' ? 'unarchive' : 'archive');
+    }
+
+    function openDeleteLedgerModal(ledgerId) {
+      if (state.isViewOnlyShare) return;
+      const target = state.ledgers.find(l => l.id === ledgerId);
+      if (!target || target.id === DEFAULT_LEDGER_ID) return;
+
+      state.pendingDeleteLedgerId = target.id;
+      document.getElementById('deleteLedgerTargetName').textContent = target.name;
+      document.getElementById('deleteLedgerModal').classList.remove('hidden');
+    }
+
+    function closeDeleteLedgerModal() {
+      state.pendingDeleteLedgerId = null;
+      document.getElementById('deleteLedgerModal').classList.add('hidden');
+    }
+
+    async function confirmDeleteLedger() {
+      if (state.isViewOnlyShare) return;
+      const delId = state.pendingDeleteLedgerId;
+      closeDeleteLedgerModal();
+      if (!delId || delId === DEFAULT_LEDGER_ID) return;
+
+      const target = state.ledgers.find(l => l.id === delId);
+      const deletedName = target ? target.name : 'Ledger';
+      const verifiedPin = state.verifiedPinsByLedgerId[delId] || '';
+
+      state.ledgers = state.ledgers.filter(l => l.id !== delId);
+      delete state.teamsByLedgerId[delId];
+      delete state.verifiedPinsByLedgerId[delId];
+      delete state.activeShareLinksByLedgerId[delId];
+      state.expenses = state.expenses.filter(e => e.ledgerId !== delId);
+
+      showToast(`Deleted "${deletedName}" permanently`, 'info');
+
+      if (state.currentView === 'workspace' && state.activeLedgerId === delId) {
+        state.activeLedgerId = DEFAULT_LEDGER_ID;
+        showLedgerSelectionScreen();
+      } else {
+        renderLedgerSelectionCards();
+      }
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'delete_ledger',
+          ledgerId: delId,
+          pin: verifiedPin
+        });
+      }
+    }
+
+    // =========================================================================
+    // 10. EXPENSE, EDIT/DELETE TRANSACTION, TEAM MEMBER & SETTLEMENT ACTIONS
+    // =========================================================================
+    function applyPreset(title) {
+      if (state.isViewOnlyShare) return;
+      const descEl = document.getElementById('descInput');
+      const amtEl = document.getElementById('amountInput');
+      descEl.value = title;
+      amtEl.focus();
+    }
+
+    function addQuickAmount(delta) {
+      if (state.isViewOnlyShare) return;
+      const amtEl = document.getElementById('amountInput');
+      const current = parseFloat(amtEl.value) || 0;
+      amtEl.value = (current + delta).toFixed(0);
+      updateLiveSplitPreview();
+    }
+
+    function clearAmount() {
+      if (state.isViewOnlyShare) return;
+      document.getElementById('amountInput').value = '';
+      updateLiveSplitPreview();
+    }
+
+    function getSelectedSplitMembers() {
+      const checked = document.querySelectorAll('#splitCheckboxesContainer input[type="checkbox"]:checked');
+      return Array.from(checked).map(cb => cb.value);
+    }
+
+    function toggleAllSplitMembers() {
+      if (state.isViewOnlyShare) return;
+      const checkboxes = document.querySelectorAll('#splitCheckboxesContainer input[type="checkbox"]');
+      const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+      checkboxes.forEach(cb => (cb.checked = !allChecked));
+      updateLiveSplitPreview();
+    }
+
+    function updateLiveSplitPreview() {
+      const amount = parseFloat(document.getElementById('amountInput').value) || 0;
+      const selected = getSelectedSplitMembers();
+      document.getElementById('selectedSplitCount').textContent = selected.length;
+
+      const share = selected.length > 0 ? amount / selected.length : 0;
+      document.getElementById('livePerPersonShare').textContent = `${formatCurrency(share)} / person`;
+    }
+
+    async function handleAddExpense(e) {
+      e.preventDefault();
+      if (state.isViewOnlyShare) return;
+      const description = document.getElementById('descInput').value.trim();
+      const amount = parseFloat(document.getElementById('amountInput').value);
+      const paidBy = document.getElementById('paidBySelect').value;
+      const createdDate = normalizeDateString(document.getElementById('dateInput').value);
+      const splitBetween = getSelectedSplitMembers();
+      const activeObj = getActiveLedgerObj();
+
+      if (!description || isNaN(amount) || amount <= 0) {
+        showToast('Enter a valid description and amount', 'error');
+        return;
+      }
+      if (!paidBy) {
+        showToast('Add team members first in Group tab', 'error');
+        return;
+      }
+      if (splitBetween.length === 0) {
+        showToast('Select at least one person to split with', 'error');
+        return;
+      }
+
+      const newExpense = {
+        id: 'exp_' + Date.now(),
+        createdDate,
+        description,
+        amount: Math.round(amount * 100) / 100,
+        paidBy,
+        splitBetween,
+        type: 'expense',
+        ledgerId: activeObj.id
+      };
+
+      state.expenses.unshift(newExpense);
+      renderWorkspace(false);
+
+      document.getElementById('descInput').value = '';
+      document.getElementById('amountInput').value = '';
+      updateLiveSplitPreview();
+
+      showToast(`Added "${description}" to ${activeObj.name}`, 'success');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({ action: 'add_expense', expense: newExpense });
+      }
+    }
+
+    function openEditTransactionModal(txId) {
+      if (state.isViewOnlyShare) return;
+      const tx = state.expenses.find(e => e.id === txId);
+      if (!tx) return;
+
+      const activeMembers = getActiveParticipants();
+      const memberPool = [...new Set([...activeMembers, tx.paidBy, ...(tx.splitBetween || [])])].filter(Boolean);
+
+      document.getElementById('editTxIdInput').value = tx.id;
+      document.getElementById('editTxDescInput').value = tx.description;
+      document.getElementById('editTxAmountInput').value = tx.amount;
+      document.getElementById('editTxDateInput').value = normalizeDateString(tx.createdDate);
+
+      const paidBySel = document.getElementById('editTxPaidBySelect');
+      paidBySel.innerHTML = memberPool
+        .map(m => `<option value="${escapeHtml(m)}" ${m === tx.paidBy ? 'selected' : ''}>${escapeHtml(m)}</option>`)
+        .join('');
+
+      const isSettlement = tx.type === 'settlement';
+      document.getElementById('editTxSplitLabel').textContent = isSettlement ? 'Paid To (Recipient)' : 'Split Equally With';
+
+      const splitSet = new Set(tx.splitBetween || []);
+      const splitContainer = document.getElementById('editTxSplitContainer');
+      splitContainer.innerHTML = memberPool
+        .map(m => `
+          <label class="split-pill cursor-pointer select-none">
+            <input type="${isSettlement ? 'radio' : 'checkbox'}" name="editTxSplitMember" value="${escapeHtml(m)}" ${splitSet.has(m) ? 'checked' : ''} class="sr-only" />
+            <span class="pill-box inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 transition">
+              <i class="fa-solid fa-check check-icon text-[10px] text-emerald-600 opacity-0 scale-75 transition"></i>
+              <span>${escapeHtml(m)}</span>
+            </span>
+          </label>
+        `)
+        .join('');
+
+      document.getElementById('editTransactionModal').classList.remove('hidden');
+    }
+
+    function closeEditTransactionModal() {
+      document.getElementById('editTransactionModal').classList.add('hidden');
+    }
+
+    async function handleEditTransactionSubmit(e) {
+      e.preventDefault();
+      if (state.isViewOnlyShare) return;
+      const txId = document.getElementById('editTxIdInput').value;
+      const tx = state.expenses.find(item => item.id === txId);
+      if (!tx) return;
+
+      const description = document.getElementById('editTxDescInput').value.trim();
+      const amount = parseFloat(document.getElementById('editTxAmountInput').value);
+      const createdDate = normalizeDateString(document.getElementById('editTxDateInput').value);
+      const paidBy = document.getElementById('editTxPaidBySelect').value;
+      const splitBetween = Array.from(
+        document.querySelectorAll('#editTxSplitContainer input:checked')
+      ).map(el => el.value);
+
+      if (!description || isNaN(amount) || amount <= 0) {
+        showToast('Enter a valid description and amount', 'error');
+        return;
+      }
+      if (splitBetween.length === 0) {
+        showToast('Select at least one person', 'error');
+        return;
+      }
+
+      tx.description = description;
+      tx.amount = Math.round(amount * 100) / 100;
+      tx.createdDate = createdDate;
+      tx.paidBy = paidBy;
+      tx.splitBetween = splitBetween;
+
+      closeEditTransactionModal();
+      renderWorkspace(false);
+      showToast('Transaction updated', 'success');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'edit_expense',
+          expense: tx
+        });
+      }
+    }
+
+    async function handleDeleteTransaction(txId) {
+      if (state.isViewOnlyShare) return;
+      const tx = state.expenses.find(item => item.id === txId);
+      if (!tx) return;
+
+      if (!confirm(`Delete "${tx.description}" (${formatCurrency(tx.amount)})?`)) {
+        return;
+      }
+
+      state.expenses = state.expenses.filter(item => item.id !== txId);
+      renderWorkspace(false);
+      showToast('Transaction deleted', 'info');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'delete_expense',
+          expenseId: txId
+        });
+      }
+    }
+
+    async function recordSettlement(fromPerson, toPerson, amount, monthLabel = null) {
+      if (state.isViewOnlyShare) return;
+      const cleanAmt = Math.round(amount * 100) / 100;
+      if (cleanAmt <= 0) return;
+
+      const activeObj = getActiveLedgerObj();
+      const desc = monthLabel
+        ? `Settlement (${monthLabel}): ${fromPerson} → ${toPerson}`
+        : `Settlement: ${fromPerson} → ${toPerson}`;
+
+      const settlementEntry = {
+        id: 'set_' + Date.now(),
+        createdDate: getTodayISO(),
+        description: desc,
+        amount: cleanAmt,
+        paidBy: fromPerson,
+        splitBetween: [toPerson],
+        type: 'settlement',
+        ledgerId: activeObj.id
+      };
+
+      state.expenses.unshift(settlementEntry);
+      renderWorkspace(false);
+
+      showToast(`Settled ${formatCurrency(cleanAmt)} (${fromPerson} → ${toPerson})`, 'success');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({ action: 'add_expense', expense: settlementEntry });
+      }
+    }
+
+    async function handleAddParticipant(e) {
+      e.preventDefault();
+      if (state.isViewOnlyShare) return;
+      const input = document.getElementById('newMemberInput');
+      const name = input.value.trim();
+      if (!name) return;
+
+      const activeObj = getActiveLedgerObj();
+      const currentMembers = getActiveParticipants();
+      const exists = currentMembers.some(p => p.toLowerCase() === name.toLowerCase());
+      if (exists) {
+        showToast(`${name} is already in ${activeObj.name}`, 'info');
+        input.value = '';
+        return;
+      }
+
+      state.teamsByLedgerId[activeObj.id] = [...currentMembers, name];
+      input.value = '';
+      renderWorkspace(true);
+      showToast(`Added ${name} to ${activeObj.name}`, 'success');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'add_participant',
+          ledgerId: activeObj.id,
+          name,
+          addedDate: getTodayISO()
+        });
+      }
+    }
+
+    async function handleRemoveParticipant(name) {
+      if (state.isViewOnlyShare) return;
+      const activeObj = getActiveLedgerObj();
+      const currentMembers = getActiveParticipants();
+      state.teamsByLedgerId[activeObj.id] = currentMembers.filter(p => p !== name);
+      renderWorkspace(true);
+      showToast(`Removed ${name} from ${activeObj.name}`, 'info');
+
+      if (state.gasUrl) {
+        await postToGoogleSheet({
+          action: 'remove_participant',
+          ledgerId: activeObj.id,
+          name
+        });
+      }
+    }
+
+    // =========================================================================
+    // 11. DEBT SIMPLIFICATION & BALANCE CALCULATION ENGINE (LedgerID Bounded)
+    // =========================================================================
+    function computeBalances(entries, activeMembers) {
+      const memberSet = new Set(activeMembers);
+      entries.forEach(exp => {
+        if (exp.paidBy) memberSet.add(exp.paidBy);
+        (exp.splitBetween || []).forEach(m => memberSet.add(m));
+      });
+
+      const stats = {};
+      memberSet.forEach(m => {
+        stats[m] = { paid: 0, share: 0, net: 0 };
+      });
+
+      entries.forEach(exp => {
+        const amt = parseFloat(exp.amount) || 0;
+        const payers = exp.paidBy;
+        const splits = (exp.splitBetween || []).filter(Boolean);
+        if (amt <= 0 || !payers || splits.length === 0) return;
+
+        if (exp.type === 'settlement') {
+          if (stats[payers]) stats[payers].net += amt;
+          const receiver = splits[0];
+          if (stats[receiver]) {
+            stats[receiver].net -= amt;
+          }
+        } else {
+          if (stats[payers]) {
+            stats[payers].paid += amt;
+            stats[payers].net += amt;
+          }
+          const perHead = amt / splits.length;
+          splits.forEach(person => {
+            if (stats[person]) {
+              stats[person].share += perHead;
+              stats[person].net -= perHead;
+            }
+          });
+        }
+      });
+
+      const debtors = [];
+      const creditors = [];
+
+      Object.entries(stats).forEach(([person, s]) => {
+        const roundedNet = Math.round(s.net * 100) / 100;
+        s.net = roundedNet;
+        if (roundedNet < -0.01) {
+          debtors.push({ person, amount: Math.abs(roundedNet) });
+        } else if (roundedNet > 0.01) {
+          creditors.push({ person, amount: roundedNet });
+        }
+      });
+
+      debtors.sort((a, b) => b.amount - a.amount);
+      creditors.sort((a, b) => b.amount - a.amount);
+
+      const transfers = [];
+      let i = 0;
+      let j = 0;
+
+      while (i < debtors.length && j < creditors.length) {
+        const settleAmt = Math.min(debtors[i].amount, creditors[j].amount);
+        if (settleAmt > 0.01) {
+          transfers.push({
+            from: debtors[i].person,
+            to: creditors[j].person,
+            amount: Math.round(settleAmt * 100) / 100
+          });
+        }
+        debtors[i].amount -= settleAmt;
+        creditors[j].amount -= settleAmt;
+        if (debtors[i].amount < 0.01) i++;
+        if (creditors[j].amount < 0.01) j++;
+      }
+
+      return { stats, transfers };
+    }
+
+    // =========================================================================
+    // 12. UI RENDERING
+    // =========================================================================
+    function renderLedgerSelectionCards() {
+      if (state.isViewOnlyShare) return;
+      const grid = document.getElementById('ledgerCardsGrid');
+      const archivedSection = document.getElementById('archivedLedgersSection');
+      const archivedList = document.getElementById('archivedLedgersList');
+
+      if (!state.hasLoadedFromSheet && state.ledgers.length === 0) {
+        archivedSection.classList.add('hidden');
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
+            <i class="fa-solid fa-circle-notch fa-spin text-emerald-600 text-2xl"></i>
+            <p class="text-sm font-bold text-slate-800">Connecting to Google Sheets...</p>
+            <p class="text-xs text-slate-500">Reading Ledgers, TeamMembers, and Transactions</p>
+          </div>
+        `;
+        return;
+      }
+
+      const activeLedgers = state.ledgers.filter(l => l.status !== 'archived');
+      const archivedLedgers = state.ledgers.filter(l => l.status === 'archived');
+
+      const activeCardsHtml = activeLedgers
+        .map(ledger => {
+          const members = getParticipantsForLedgerId(ledger.id);
+          const entries = getExpensesForLedgerId(ledger.id);
+          const onlyExp = entries.filter(e => e.type !== 'settlement');
+          const totalSpend = onlyExp.reduce((sum, e) => sum + e.amount, 0);
+          const { transfers } = computeBalances(entries, members);
+
+          const isDefault = ledger.id === DEFAULT_LEDGER_ID;
+          const isProtected = Boolean(ledger.pin || ledger.hasPin);
+          const iconClass = isDefault ? 'fa-utensils' : 'fa-folder-open';
+
+          let statusBadge = '';
+          if (transfers.length === 0) {
+            statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg"><i class="fa-solid fa-circle-check text-[11px]"></i> All settled up</span>`;
+          } else {
+            const top = transfers[0];
+            const extra = transfers.length > 1 ? ` +${transfers.length - 1}` : '';
+            statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg tabular-nums truncate max-w-full">${escapeHtml(top.from)} owes ${escapeHtml(top.to)} ${formatCurrency(top.amount)}${extra}</span>`;
+          }
+
+          const cardActionsHtml = isDefault
+            ? `<span class="w-8 h-8 rounded-full bg-slate-100 group-hover:bg-emerald-600 text-slate-500 group-hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+              </span>`
+            : `<div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                <button
+                  type="button"
+                  onclick="requestLedgerPinAction('${escapeJs(ledger.id)}', 'archive')"
+                  title="Archive Ledger (PIN Required)"
+                  class="w-8 h-8 rounded-lg hover:bg-amber-100 text-slate-400 hover:text-amber-700 flex items-center justify-center transition"
+                >
+                  <i class="fa-solid fa-box-archive text-xs"></i>
+                </button>
+                <button
+                  type="button"
+                  onclick="requestLedgerPinAction('${escapeJs(ledger.id)}', 'delete')"
+                  title="Delete Ledger (PIN Required)"
+                  class="w-8 h-8 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center transition"
+                >
+                  <i class="fa-solid fa-trash-can text-xs"></i>
+                </button>
+              </div>`;
+
+          return `
+            <div
+              role="button"
+              tabindex="0"
+              onclick="requestLedgerPinAction('${escapeJs(ledger.id)}', 'open')"
+              onkeydown="if(event.key==='Enter'||event.key===' ') requestLedgerPinAction('${escapeJs(ledger.id)}', 'open')"
+              class="cursor-pointer group text-left bg-white hover:bg-emerald-50/30 rounded-2xl border border-slate-200 hover:border-emerald-400 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-4 active:scale-[0.99]"
+            >
+              <div class="space-y-3 w-full">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="w-11 h-11 rounded-xl ${isDefault ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'} flex items-center justify-center shrink-0">
+                    <i class="fa-solid ${iconClass} text-base"></i>
+                  </div>
+                  ${cardActionsHtml}
+                </div>
+
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(ledger.name)}</h3>
+                    ${isProtected ? '<span title="PIN Protected" class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0"><i class="fa-solid fa-lock text-[9px]"></i> PIN</span>' : ''}
+                    ${isDefault ? '<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">Default</span>' : ''}
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1 truncate">
+                    ${members.length > 0 ? `${members.length} team members: ${escapeHtml(members.join(', '))}` : 'No team members added yet'}
+                  </p>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-slate-100 w-full space-y-2.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-400 font-medium">Total Spend (${onlyExp.length})</span>
+                  <span class="font-extrabold text-slate-900 tabular-nums">${formatCurrency(totalSpend)}</span>
+                </div>
+                <div class="flex items-center">
+                  ${statusBadge}
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      const desktopAddNewCardHtml = `
+        <button
+          type="button"
+          onclick="openNewLedgerModal()"
+          class="hidden sm:flex min-h-[190px] rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50/60 hover:bg-emerald-50/40 p-5 flex-col items-center justify-center text-center gap-2.5 text-slate-600 hover:text-emerald-700 transition active:scale-[0.99]"
+        >
+          <div class="w-11 h-11 rounded-full bg-white border border-slate-200 shadow-2xs flex items-center justify-center text-emerald-600">
+            <i class="fa-solid fa-plus text-base"></i>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-slate-900">Create New Ledger</p>
+            <p class="text-xs text-slate-500 mt-0.5">PIN-protected ledger with custom team</p>
+          </div>
+        </button>
+      `;
+
+      grid.innerHTML = activeCardsHtml + desktopAddNewCardHtml;
+
+      if (archivedLedgers.length === 0) {
+        archivedSection.classList.add('hidden');
+      } else {
+        archivedSection.classList.remove('hidden');
+        document.getElementById('archivedCountBadge').textContent = archivedLedgers.length;
+
+        archivedList.innerHTML = archivedLedgers
+          .map(ledger => {
+            const members = getParticipantsForLedgerId(ledger.id);
+            const entries = getExpensesForLedgerId(ledger.id);
+            const onlyExp = entries.filter(e => e.type !== 'settlement');
+            const totalSpend = onlyExp.reduce((sum, e) => sum + e.amount, 0);
+
+            return `
+              <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+                      <h4 class="text-sm font-bold text-slate-800 truncate">${escapeHtml(ledger.name)}</h4>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1 truncate">
+                      ${members.length} members • Total ${formatCurrency(totalSpend)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onclick="requestLedgerPinAction('${escapeJs(ledger.id)}', 'open')"
+                    class="text-[11px] font-bold text-slate-500 hover:text-emerald-700 underline shrink-0"
+                  >
+                    Unlock
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onclick="requestLedgerPinAction('${escapeJs(ledger.id)}', 'unarchive')"
+                    class="py-1.5 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                  >
+                    <i class="fa-solid fa-box-open text-[11px]"></i>
+                    <span>Unarchive</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="requestLedgerPinAction('${escapeJs(ledger.id)}', 'delete')"
+                    class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                  >
+                    <i class="fa-solid fa-trash-can text-[11px]"></i>
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    function renderWorkspace(resetMemberCheckboxes = false) {
+      const activeObj = getActiveLedgerObj();
+      const isDefault = activeObj.id === DEFAULT_LEDGER_ID;
+      const isArchived = activeObj.status === 'archived';
+      const hasPin = Boolean(activeObj.pin || activeObj.hasPin);
+
+      document.getElementById('formActiveLedgerBadge').textContent = activeObj.name;
+      document.getElementById('mobileBannerLedgerName').textContent = activeObj.name;
+      document.getElementById('groupCardLedgerTitle').textContent = activeObj.name;
+      document.getElementById('statsLedgerLabel').textContent = activeObj.name;
+      document.getElementById('activeLedgerIdDisplay').textContent = activeObj.id;
+      document.getElementById('activeLedgerPinBadge').classList.toggle('hidden', !hasPin);
+
+      const archivedNotice = document.getElementById('workspaceArchivedNotice');
+      const archiveBtn = document.getElementById('workspaceArchiveToggleBtn');
+      const deleteBtn = document.getElementById('workspaceDeleteLedgerBtn');
+
+      if (state.isViewOnlyShare) {
+        archivedNotice.classList.add('hidden');
+      } else if (isArchived) {
+        archivedNotice.classList.remove('hidden');
+        archiveBtn.innerHTML = '<i class="fa-solid fa-box-open"></i><span>Unarchive</span>';
+        archiveBtn.className = 'min-h-[42px] px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 transition';
+      } else {
+        archivedNotice.classList.add('hidden');
+        archiveBtn.innerHTML = '<i class="fa-solid fa-box-archive"></i><span>Archive</span>';
+        archiveBtn.className = isDefault
+          ? 'min-h-[42px] px-3 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 opacity-50 cursor-not-allowed'
+          : 'min-h-[42px] px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 transition';
+      }
+
+      if (deleteBtn) {
+        deleteBtn.className = isDefault
+          ? 'min-h-[42px] px-3 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 opacity-50 cursor-not-allowed'
+          : 'min-h-[42px] px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 transition';
+      }
+
+      if (!state.isViewOnlyShare) {
+        renderShareLinkUI();
+        renderParticipantsUI(resetMemberCheckboxes);
+      }
+      renderAnalyticsAndBalances();
+      renderMonthDropdownAndBreakdown();
+      renderTransactionsTab();
+    }
+
+    function renderTransactionsTab() {
+      const container = document.getElementById('transactionsListContainer');
+      const countBadge = document.getElementById('transactionsCountBadge');
+      const activeExpenses = [...getActiveExpenses()].sort((a, b) =>
+        b.createdDate.localeCompare(a.createdDate)
+      );
+
+      countBadge.textContent = activeExpenses.length;
+
+      if (activeExpenses.length === 0) {
+        container.innerHTML = `
+          <div class="p-6 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 text-center">
+            <i class="fa-solid fa-receipt text-slate-300 text-2xl mb-1.5"></i>
+            <p class="text-xs sm:text-sm font-bold text-slate-700">No transactions yet</p>
+            <p class="text-xs text-slate-400 mt-0.5">Recorded expenses and settlements will appear here.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = activeExpenses
+        .map(tx => {
+          const isSettlement = tx.type === 'settlement';
+          const badgeHtml = isSettlement
+            ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Settlement</span>'
+            : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Expense</span>';
+
+          const splitLine = isSettlement
+            ? `To: <strong class="text-slate-700">${escapeHtml((tx.splitBetween || [])[0] || '')}</strong>`
+            : `Split (${(tx.splitBetween || []).length}): <span class="text-slate-600">${escapeHtml((tx.splitBetween || []).join(', '))}</span>`;
+
+          const actionsHtml = state.isViewOnlyShare
+            ? ''
+            : `
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="openEditTransactionModal('${escapeJs(tx.id)}')"
+                  title="Edit Entry"
+                  class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 hover:border-emerald-300 text-[11px] font-bold flex items-center gap-1 transition active:scale-95"
+                >
+                  <i class="fa-solid fa-pen text-[10px]"></i>
+                  <span>Edit</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="handleDeleteTransaction('${escapeJs(tx.id)}')"
+                  title="Delete Entry"
+                  class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-300 text-[11px] font-bold flex items-center gap-1 transition active:scale-95"
+                >
+                  <i class="fa-solid fa-trash-can text-[10px]"></i>
+                  <span>Delete</span>
+                </button>
+              </div>
+            `;
+
+          return `
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white transition flex items-start justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  ${badgeHtml}
+                  <span class="text-[11px] font-medium text-slate-400 tabular-nums">${formatDisplayDate(tx.createdDate)}</span>
+                </div>
+                <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(tx.description)}</p>
+                <p class="text-xs text-slate-500">
+                  Paid by <strong class="text-slate-700">${escapeHtml(tx.paidBy)}</strong>
+                </p>
+                <p class="text-xs text-slate-500">
+                  ${splitLine}
+                </p>
+              </div>
+
+              <div class="flex flex-col items-end gap-2 shrink-0">
+                <span class="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums">
+                  ${formatCurrency(tx.amount)}
+                </span>
+                ${actionsHtml}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderParticipantsUI(resetCheckboxes = false) {
+      const activeObj = getActiveLedgerObj();
+      const activeMembers = getActiveParticipants();
+      const paidBySelect = document.getElementById('paidBySelect');
+      const prevPaidBy = paidBySelect.value;
+
+      const splitContainer = document.getElementById('splitCheckboxesContainer');
+      const prevChecked = new Set(getSelectedSplitMembers());
+      const isInitialRender = resetCheckboxes || splitContainer.children.length === 0;
+
+      if (activeMembers.length === 0) {
+        paidBySelect.innerHTML = `<option value="">No team members yet</option>`;
+        splitContainer.innerHTML = `
+          <div class="w-full p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center justify-between gap-2">
+            <span>Add team members to <strong>${escapeHtml(activeObj.name)}</strong> first.</span>
+            <button type="button" onclick="switchMobileTab('group')" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold text-[11px] shrink-0">
+              + Add Team
+            </button>
+          </div>
+        `;
+      } else {
+        paidBySelect.innerHTML = activeMembers
+          .map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`)
+          .join('');
+
+        if (prevPaidBy && activeMembers.includes(prevPaidBy)) {
+          paidBySelect.value = prevPaidBy;
+        }
+
+        splitContainer.innerHTML = activeMembers
+          .map(p => {
+            const shouldCheck = isInitialRender || prevChecked.size === 0 || prevChecked.has(p);
+            return `
+              <label class="split-pill cursor-pointer select-none">
+                <input type="checkbox" value="${escapeHtml(p)}" ${shouldCheck ? 'checked' : ''} onchange="updateLiveSplitPreview()" class="sr-only" />
+                <span class="pill-box inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 transition">
+                  <i class="fa-solid fa-check check-icon text-[10px] text-emerald-600 opacity-0 scale-75 transition"></i>
+                  <span>${escapeHtml(p)}</span>
+                </span>
+              </label>
+            `;
+          })
+          .join('');
+      }
+
+      updateLiveSplitPreview();
+
+      document.getElementById('memberCountBadge').textContent = activeMembers.length;
+      const listEl = document.getElementById('participantsList');
+      if (activeMembers.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 italic">No team members added to ${escapeHtml(activeObj.name)} yet. Add someone below.</p>`;
+      } else {
+        listEl.innerHTML = activeMembers
+          .map(
+            p => `
+            <div class="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 max-w-full">
+              <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center uppercase shrink-0">${escapeHtml(p.charAt(0))}</span>
+              <span class="truncate">${escapeHtml(p)}</span>
+              <button type="button" onclick="handleRemoveParticipant('${escapeJs(p)}')" title="Remove member" class="w-5 h-5 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center shrink-0 transition">
+                <i class="fa-solid fa-xmark text-[11px]"></i>
+              </button>
+            </div>
+          `
+          )
+          .join('');
+      }
+    }
+
+    function renderAnalyticsAndBalances() {
+      const activeObj = getActiveLedgerObj();
+      const activeExpenses = getActiveExpenses();
+      const activeMembers = getActiveParticipants();
+
+      const onlyExpenses = activeExpenses.filter(e => e.type !== 'settlement');
+      const totalSpend = onlyExpenses.reduce((sum, e) => sum + e.amount, 0);
+      const entryCount = onlyExpenses.length;
+      const avgEntry = entryCount > 0 ? totalSpend / entryCount : 0;
+
+      document.getElementById('statTotalSpend').textContent = formatCurrency(totalSpend);
+      document.getElementById('headerQuickSpend').textContent = formatCurrency(totalSpend);
+      document.getElementById('statExpenseCount').textContent = entryCount;
+      document.getElementById('statAvgMeal').textContent = formatCurrency(avgEntry);
+
+      const { stats, transfers } = computeBalances(activeExpenses, activeMembers);
+
+      const bannerText = document.getElementById('mobileDebtBannerText');
+      if (transfers.length === 0) {
+        bannerText.textContent = 'All settled up! No pending dues.';
+        bannerText.className = 'text-sm font-bold text-emerald-700 truncate mt-0.5';
+      } else {
+        const top = transfers[0];
+        const extra = transfers.length > 1 ? ` (+${transfers.length - 1} more)` : '';
+        bannerText.textContent = `${top.from} owes ${top.to} ${formatCurrency(top.amount)}${extra}`;
+        bannerText.className = 'text-sm font-bold text-slate-900 truncate mt-0.5 tabular-nums';
+      }
+
+      const overallContainer = document.getElementById('overallDebtsContainer');
+      if (transfers.length === 0) {
+        overallContainer.innerHTML = `
+          <div class="p-5 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/40 text-center">
+            <i class="fa-solid fa-circle-check text-emerald-600 text-xl mb-1.5"></i>
+            <p class="text-xs sm:text-sm font-bold text-emerald-900">All Settled Up!</p>
+            <p class="text-xs text-emerald-700 mt-0.5">Everyone's balance in ${escapeHtml(activeObj.name)} is square.</p>
+          </div>
+        `;
+      } else {
+        overallContainer.innerHTML = transfers
+          .map(
+            t => `
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center shrink-0 uppercase">
+                  ${escapeHtml(t.from.charAt(0))}
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                    <span class="text-rose-600">${escapeHtml(t.from)}</span>
+                    <span class="text-slate-400 font-medium mx-1">owes</span>
+                    <span class="text-emerald-700">${escapeHtml(t.to)}</span>
+                  </p>
+                  <p class="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums">${formatCurrency(t.amount)}</p>
+                </div>
+              </div>
+              ${state.isViewOnlyShare ? '' : `
+                <button
+                  type="button"
+                  onclick="recordSettlement('${escapeJs(t.from)}', '${escapeJs(t.to)}', ${t.amount})"
+                  class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition active:scale-95"
+                >
+                  Settle Up
+                </button>
+              `}
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      const cumBody = document.getElementById('cumulativeBalanceBody');
+      const statEntries = Object.entries(stats);
+      if (statEntries.length === 0) {
+        cumBody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-xs text-slate-400">No team members in this ledger yet.</td></tr>`;
+      } else {
+        cumBody.innerHTML = statEntries
+          .map(([person, s]) => {
+            const netClass =
+              s.net > 0.01
+                ? 'text-emerald-600 bg-emerald-50 border-emerald-200'
+                : s.net < -0.01
+                ? 'text-rose-600 bg-rose-50 border-rose-200'
+                : 'text-slate-500 bg-slate-100 border-slate-200';
+            const prefix = s.net > 0.01 ? '+' : s.net < -0.01 ? '-' : '';
+            return `
+              <tr>
+                <td class="py-3 pr-3 font-bold text-slate-900">${escapeHtml(person)}</td>
+                <td class="py-3 px-3 text-right text-slate-600 tabular-nums">${formatCurrency(s.paid)}</td>
+                <td class="py-3 px-3 text-right text-slate-600 tabular-nums">${formatCurrency(s.share)}</td>
+                <td class="py-3 pl-3 text-right tabular-nums">
+                  <span class="inline-block px-2.5 py-1 rounded-lg border text-xs font-bold ${netClass}">
+                    ${prefix}${formatCurrency(Math.abs(s.net))}
+                  </span>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    function renderMonthDropdownAndBreakdown() {
+      const monthSelect = document.getElementById('monthFilterSelect');
+      const prevSelected = monthSelect.value;
+
+      const activeExpenses = getActiveExpenses();
+      const monthSet = new Set([getMonthKey(getTodayISO())]);
+      activeExpenses.forEach(exp => monthSet.add(getMonthKey(exp.createdDate)));
+
+      const sortedMonths = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+
+      monthSelect.innerHTML = sortedMonths
+        .map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`)
+        .join('');
+
+      if (prevSelected && sortedMonths.includes(prevSelected)) {
+        monthSelect.value = prevSelected;
+      }
+
+      renderMonthBreakdown();
+    }
+
+    function renderMonthBreakdown() {
+      const selectedMonth = document.getElementById('monthFilterSelect').value || getMonthKey(getTodayISO());
+      const monthLabel = formatMonthLabel(selectedMonth);
+
+      const activeExpenses = getActiveExpenses();
+      const activeMembers = getActiveParticipants();
+
+      const monthEntries = activeExpenses.filter(e => getMonthKey(e.createdDate) === selectedMonth);
+      const monthExpensesOnly = monthEntries.filter(e => e.type !== 'settlement');
+      const monthSpend = monthExpensesOnly.reduce((sum, e) => sum + e.amount, 0);
+
+      document.getElementById('monthTotalSpend').textContent = formatCurrency(monthSpend);
+      document.getElementById('monthMealCount').textContent = monthExpensesOnly.length;
+
+      const { stats, transfers } = computeBalances(monthEntries, activeMembers);
+
+      const monthDebtsEl = document.getElementById('monthDebtsContainer');
+      if (transfers.length === 0) {
+        monthDebtsEl.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-500 text-center font-medium">
+            No pending settlements for ${escapeHtml(monthLabel)}.
+          </div>
+        `;
+      } else {
+        monthDebtsEl.innerHTML = transfers
+          .map(
+            t => `
+            <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-2">
+              <div class="text-xs">
+                <span class="font-bold text-rose-600">${escapeHtml(t.from)}</span>
+                <span class="text-slate-400 mx-1">owes</span>
+                <span class="font-bold text-emerald-700">${escapeHtml(t.to)}</span>
+                <span class="font-extrabold text-slate-900 ml-1.5 tabular-nums">${formatCurrency(t.amount)}</span>
+              </div>
+              ${state.isViewOnlyShare ? '' : `
+                <button
+                  type="button"
+                  onclick="recordSettlement('${escapeJs(t.from)}', '${escapeJs(t.to)}', ${t.amount}, '${escapeJs(monthLabel)}')"
+                  class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold shrink-0 transition"
+                >
+                  Settle Month
+                </button>
+              `}
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      const monthTableBody = document.getElementById('monthMemberTableBody');
+      const statEntries = Object.entries(stats);
+      if (statEntries.length === 0) {
+        monthTableBody.innerHTML = `<tr><td colspan="4" class="py-3 text-center text-xs text-slate-400">No team members yet.</td></tr>`;
+      } else {
+        monthTableBody.innerHTML = statEntries
+          .map(([person, s]) => {
+            const color = s.net > 0.01 ? 'text-emerald-600' : s.net < -0.01 ? 'text-rose-600' : 'text-slate-500';
+            const prefix = s.net > 0.01 ? '+' : s.net < -0.01 ? '-' : '';
+            return `
+              <tr>
+                <td class="py-2.5 pr-3 font-semibold text-slate-800">${escapeHtml(person)}</td>
+                <td class="py-2.5 px-3 text-right text-slate-600 tabular-nums">${formatCurrency(s.paid)}</td>
+                <td class="py-2.5 px-3 text-right text-slate-600 tabular-nums">${formatCurrency(s.share)}</td>
+                <td class="py-2.5 pl-3 text-right font-bold tabular-nums ${color}">${prefix}${formatCurrency(Math.abs(s.net))}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    // =========================================================================
+    // 13. MOBILE NAVIGATION, MODAL, CSV & HELPERS
+    // =========================================================================
+    function switchMobileTab(tabName) {
+      const panels = state.isViewOnlyShare
+        ? ['balances', 'transactions']
+        : ['expense', 'balances', 'transactions', 'group'];
+
+      panels.forEach(p => {
+        const el = document.getElementById(`panel-${p}`);
+        if (el) el.classList.toggle('active-panel', p === tabName);
+      });
+
+      document.querySelectorAll('#mobileBottomNav .m-tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.className = isActive
+          ? 'm-tab-btn py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50/80 transition'
+          : 'm-tab-btn py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition';
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openSettingsModal() {
+      if (state.isViewOnlyShare) return;
+      document.getElementById('gasUrlInput').value = state.gasUrl;
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function saveGasUrl() {
+      const url = document.getElementById('gasUrlInput').value.trim() || DEFAULT_GAS_URL;
+      state.gasUrl = url;
+      localStorage.setItem(CONFIG_KEY, url);
+      closeSettingsModal();
+      fetchFromGoogleSheets(false);
+    }
+
+    function resetToDefaultUrl() {
+      state.gasUrl = DEFAULT_GAS_URL;
+      document.getElementById('gasUrlInput').value = DEFAULT_GAS_URL;
+      localStorage.setItem(CONFIG_KEY, DEFAULT_GAS_URL);
+      fetchFromGoogleSheets(false);
+    }
+
+    function copyAppsScript() {
+      navigator.clipboard.writeText(APPS_SCRIPT_CODE).then(() => {
+        const btn = document.getElementById('copyScriptBtn');
+        btn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i><span>Copied!</span>';
+        setTimeout(() => {
+          btn.innerHTML = '<i class="fa-regular fa-copy"></i><span>Copy Script</span>';
+        }, 2000);
+        showToast('Apps Script copied to clipboard', 'success');
+      });
+    }
+
+    function exportCSV() {
+      const activeObj = getActiveLedgerObj();
+      const headers = ['ID', 'CreatedDate', 'Description', 'Amount', 'PaidBy', 'SplitBetween', 'Type', 'LedgerID', 'LedgerName'];
+      const activeExpenses = getActiveExpenses();
+      const rows = activeExpenses.map(e => [
+        `"${e.id}"`,
+        `"${e.createdDate}"`,
+        `"${e.description.replace(/"/g, '""')}"`,
+        e.amount,
+        `"${e.paidBy}"`,
+        `"${(e.splitBetween || []).join(', ')}"`,
+        `"${e.type}"`,
+        `"${activeObj.id}"`,
+        `"${activeObj.name.replace(/"/g, '""')}"`
+      ]);
+
+      const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('
+');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const safeName = activeObj.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${safeName}_${getTodayISO()}.csv`;
+      link.click();
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const styles =
+        type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-emerald-600 text-white';
+
+      toast.className = `${styles} px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2 transition transform translate-y-0 opacity-100`;
+      toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\/g, '\\').replace(/'/g, "\'");
+    }
+  </script>
+</body>
+</html>
